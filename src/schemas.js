@@ -32,6 +32,7 @@ export function createInitialGameState({
     validationMode, // 'strict' | 'rule-based' | 'none'
     status: 'playing', // 'playing' | 'paused' | 'won' | 'failed'
     givens: [...givens],           // 0 for empty, 1..9 for read-only clues
+    solution: [...solution],
     userEntries: Array(81).fill(0),// 0 for empty, 1..9 for player entries
     pencilMarks: Array.from({ length: 81 }, () => []), // Sorted arrays of 1..9
     history: [],                   // Linear stack of committed actions (REQ-ONLINE-03)
