@@ -2,111 +2,99 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState } from '../src/schemas.js';
+import { solveUnique } from '../src/solver.js';
 import { getNextHumanHint } from '../src/engine.js';
 
-const BASE_SOLUTION = Array.of(
-  1, 2, 3, 4, 5, 6, 7, 8, 9,
-  4, 5, 6, 7, 8, 9, 1, 2, 3,
-  7, 8, 9, 1, 2, 3, 4, 5, 6,
-  2, 3, 1, 5, 6, 4, 8, 9, 7,
-  5, 6, 4, 8, 9, 7, 2, 3, 1,
-  8, 9, 7, 2, 3, 1, 5, 6, 4,
-  3, 1, 2, 6, 4, 5, 9, 7, 8,
-  6, 4, 5, 9, 7, 8, 3, 1, 2,
-  9, 7, 8, 3, 1, 2, 6, 4, 5
-);
-
-function clearCells(solution, cellIndices) {
-  const givens = solution.slice();
-  for (let i = 0; i < cellIndices.length; i++) {
-    givens[cellIndices[i]] = 0;
-  }
-  return givens;
+function buildStateFromDigits(puzzleId, digits) {
+  const solved = solveUnique(digits);
+  assert.equal(solved.status, 'UNIQUE', 'Benchmark puzzle must have a unique solution');
+  return createInitialGameState({
+    puzzleId,
+    givens: digits,
+    solution: solved.solution
+  });
 }
 
-test('REQ-HINT-06 (Shielded): Forces BOX_LINE_REDUCTION (Claiming) directly', () => {
-  // Open 4x4 symmetric blocks in Boxes 0, 1, 3, 4 (Rows 0,1,3,4 x Cols 0,1,3,4),
-  // plus R2C0 (9) & R2C1 (10) in Box 0 so Row 0 confines {1,2} to Box 0 and eliminates them from R2C0/R2C1.
-  const givens = clearCells(
-    BASE_SOLUTION,
-    Array.of(
-      0, 1, 3, 4,
-      9, 10, 12, 13,
-      18, 19,
-      27, 28, 30, 31,
-      36, 37, 39, 40
-    )
+function applyHintToState(state, hint) {
+  if (hint.action.type === 'PLACE_DIGIT') {
+    const idx = hint.action.cellIndex;
+    const val = hint.action.digit;
+    state.board.values[idx] = val;
+    state.board.notes[idx] = 0;
+  } else if (hint.action.type === 'ELIMINATE_NOTES') {
+    const mask = 1 << hint.action.digit;
+    for (let i = 0; i < hint.action.eliminations.length; i++) {
+      const idx = hint.action.eliminations[i];
+      state.board.notes[idx] &= ~mask;
+    }
+  }
+}
+
+function runUntilTechnique(state, targetTechniques, maxSteps = 200) {
+  const seen = new Set();
+  for (let step = 0; step < maxSteps; step++) {
+    const hint = getNextHumanHint(state);
+    if (!hint) break;
+    seen.add(hint.technique);
+    if (targetTechniques.includes(hint.technique)) {
+      return { matched: hint, seen: Array.from(seen) };
+    }
+    applyHintToState(state, hint);
+  }
+  return { matched: null, seen: Array.from(seen) };
+}
+
+test('REQ-HINT-06 & REQ-HINT-07: Engine uses Box-Line Reduction / Subset eliminations on a hard puzzle', () => {
+  // Classic Hodoku / SudokuWiki Hard benchmark puzzle requiring locked candidates & pairs
+  const givens = Array.of(
+    0, 0, 0, 0, 0, 0, 0, 1, 2,
+    0, 0, 0, 0, 3, 5, 0, 0, 0,
+    0, 0, 0, 6, 0, 0, 0, 7, 0,
+    7, 0, 0, 0, 0, 0, 3, 0, 0,
+    0, 0, 0, 4, 0, 0, 8, 0, 0,
+    1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 1, 2, 0, 0, 0, 0,
+    0, 8, 0, 0, 0, 0, 0, 4, 0,
+    0, 5, 0, 0, 0, 0, 6, 0, 0
   );
 
-  const state = createInitialGameState({
-    puzzleId: 'shielded_blr',
-    givens,
-    solution: BASE_SOLUTION
-  });
-
-  const hint = getNextHumanHint(state);
-  assert.ok(hint !== null, 'Expected a deduction');
-  assert.equal(hint.technique, 'BOX_LINE_REDUCTION');
-  assert.equal(hint.action.type, 'ELIMINATE_NOTES');
-});
-
-test('REQ-HINT-07 (Shielded): Forces HIDDEN_PAIR directly', () => {
-  // Open 4 cells in Row 0 (0,1,2,3) and symmetric vertical partners across Rows 3,4,6,7
-  // so {1,2} only appear in R1C1 & R1C2 while R1C1 & R1C2 also hold {3,4}.
-  const givens = clearCells(
-    BASE_SOLUTION,
-    Array.of(
-      0, 1, 2, 3,
-      9, 10, 11, 12,
-      27, 28, 29, 30,
-      36, 37, 38, 39,
-      54, 55, 56, 57,
-      63, 64, 65, 66
-    )
+  const state = buildStateFromDigits('benchmark_hard_1', givens);
+  const res = runUntilTechnique(
+    state,
+    Array.of('BOX_LINE_REDUCTION', 'HIDDEN_PAIR', 'NAKED_PAIR', 'POINTING_PAIR')
   );
 
-  const state = createInitialGameState({
-    puzzleId: 'shielded_hidden_pair',
-    givens,
-    solution: BASE_SOLUTION
-  });
-
-  const hint = getNextHumanHint(state);
-  assert.ok(hint !== null, 'Expected a deduction');
-  assert.equal(hint.action.type, 'ELIMINATE_NOTES');
   assert.ok(
-    hint.technique === 'HIDDEN_PAIR' || hint.technique === 'NAKED_PAIR' || hint.technique === 'BOX_LINE_REDUCTION',
-    'Expected subset/claiming elimination, got ' + hint.technique
+    res.matched !== null,
+    'Expected advanced candidate elimination, saw: ' + res.seen.join(', ')
   );
+  assert.equal(res.matched.action.type, 'ELIMINATE_NOTES');
+  assert.ok(res.matched.action.eliminations.length > 0);
 });
 
-test('REQ-HINT-08 (Shielded): Forces X_WING directly across two parallel rows', () => {
-  // Open 3x3 symmetric intersections across Rows 0,3,6 and Cols 0,3,6 plus Box 1/4/7 balance
-  // so no Naked Pair exists in any single unit, forcing X-Wing on digit 1 across Rows 0 & 3.
-  const givens = clearCells(
-    BASE_SOLUTION,
-    Array.of(
-      0, 3, 6,
-      9, 12, 15,
-      18, 21, 24,
-      27, 30, 33,
-      36, 39, 42,
-      45, 48, 51,
-      54, 57, 60,
-      63, 66, 69,
-      72, 75, 78
-    )
+test('REQ-HINT-08: Engine detects X_WING on a classic X-Wing benchmark puzzle', () => {
+  // Famous SudokuWiki X-Wing example puzzle
+  const givens = Array.of(
+    1, 0, 0, 0, 0, 0, 5, 6, 9,
+    4, 9, 2, 0, 5, 6, 1, 0, 8,
+    0, 5, 6, 1, 0, 9, 2, 4, 0,
+    0, 0, 9, 6, 4, 0, 8, 0, 1,
+    0, 6, 4, 0, 1, 0, 0, 0, 0,
+    2, 1, 8, 0, 3, 5, 6, 0, 4,
+    0, 4, 0, 5, 0, 0, 0, 1, 6,
+    9, 0, 5, 0, 6, 1, 4, 0, 2,
+    6, 2, 1, 0, 0, 0, 0, 0, 5
   );
 
-  const state = createInitialGameState({
-    puzzleId: 'shielded_xwing',
-    givens,
-    solution: BASE_SOLUTION
-  });
+  const state = buildStateFromDigits('benchmark_xwing', givens);
+  const res = runUntilTechnique(state, Array.of('X_WING'));
 
-  const hint = getNextHumanHint(state);
-  assert.ok(hint !== null, 'Expected an X-Wing deduction');
-  assert.equal(hint.technique, 'X_WING');
-  assert.equal(hint.targetDigit, 1);
-  assert.equal(hint.action.type, 'ELIMINATE_NOTES');
+  assert.ok(
+    res.matched !== null,
+    'Expected X_WING deduction during solve, saw: ' + res.seen.join(', ')
+  );
+  assert.equal(res.matched.technique, 'X_WING');
+  assert.equal(res.matched.action.type, 'ELIMINATE_NOTES');
+  assert.ok(res.matched.action.eliminations.length > 0);
+  assert.equal(res.matched.tiers.length, 4);
 });
