@@ -238,8 +238,8 @@ button:focus-visible, select:focus-visible, .cell:focus-visible {
 
 .tool-bar {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
 }
 
 .tool-btn {
@@ -247,9 +247,11 @@ button:focus-visible, select:focus-visible, .cell:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  padding: 4px;
+  padding: 2px;
+  text-align: center;
+  line-height: 1.15;
 }
 
 .tool-btn[aria-pressed="true"] {
