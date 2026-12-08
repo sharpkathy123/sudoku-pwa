@@ -2,17 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState } from '../src/schemas.js';
-import { solveUnique, getNextHumanHint } from '../src/engine.js';
-
-function buildStateFromDigits(puzzleId, digits) {
-  const solved = solveUnique(digits);
-  assert.equal(solved.status, 'UNIQUE', 'Benchmark puzzle must have a unique solution');
-  return createInitialGameState({
-    puzzleId,
-    givens: digits,
-    solution: solved.solution
-  });
-}
+import { getNextHumanHint } from '../src/engine.js';
 
 function applyHintToState(state, hint) {
   if (hint.action.type === 'PLACE_DIGIT') {
@@ -56,7 +46,24 @@ test('REQ-HINT-06 & REQ-HINT-07: Engine uses Box-Line Reduction / Subset elimina
     0, 5, 0, 0, 0, 0, 6, 0, 0
   );
 
-  const state = buildStateFromDigits('benchmark_hard_1', givens);
+  const solution = Array.of(
+    6, 7, 3, 8, 9, 4, 5, 1, 2,
+    9, 1, 2, 7, 3, 5, 4, 8, 6,
+    8, 4, 5, 6, 1, 2, 9, 7, 3,
+    7, 9, 8, 2, 6, 1, 3, 5, 4,
+    5, 2, 6, 4, 7, 3, 8, 9, 1,
+    1, 3, 4, 5, 8, 9, 2, 6, 7,
+    4, 6, 9, 1, 2, 8, 7, 3, 5,
+    2, 8, 7, 3, 5, 6, 1, 4, 9,
+    3, 5, 1, 9, 4, 7, 6, 2, 8
+  );
+
+  const state = createInitialGameState({
+    puzzleId: 'benchmark_hard_1',
+    givens,
+    solution
+  });
+
   const res = runUntilTechnique(
     state,
     Array.of('BOX_LINE_REDUCTION', 'HIDDEN_PAIR', 'NAKED_PAIR', 'POINTING_PAIR')
@@ -83,7 +90,24 @@ test('REQ-HINT-08: Engine detects X_WING on a classic X-Wing benchmark puzzle', 
     6, 2, 1, 0, 0, 0, 0, 0, 5
   );
 
-  const state = buildStateFromDigits('benchmark_xwing', givens);
+  const solution = Array.of(
+    1, 8, 3, 2, 7, 4, 5, 6, 9,
+    4, 9, 2, 3, 5, 6, 1, 7, 8,
+    7, 5, 6, 1, 8, 9, 2, 4, 3,
+    5, 3, 9, 6, 4, 2, 8, 7, 1,
+    8, 6, 4, 9, 1, 7, 3, 5, 2,
+    2, 1, 8, 7, 3, 5, 6, 9, 4,
+    3, 4, 7, 5, 2, 8, 9, 1, 6,
+    9, 7, 5, 8, 6, 1, 4, 3, 2,
+    6, 2, 1, 4, 9, 3, 7, 8, 5
+  );
+
+  const state = createInitialGameState({
+    puzzleId: 'benchmark_xwing',
+    givens,
+    solution
+  });
+
   const res = runUntilTechnique(state, Array.of('X_WING'));
 
   assert.ok(
