@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#f8fafc" />
+  <title>Sudoku Studio</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header: Session controls isolated from gameplay buttons (REQ-UI-01) -->
+    <header class="top-bar">
+      <div class="session-controls">
+        <select id="difficultySelect" aria-label="Difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+          <option value="expert">Expert</option>
+        </select>
+        <button id="newGameBtn" class="btn-subtle" type="button">New</button>
+        <button id="resetBtn" class="btn-subtle" type="button">Reset</button>
+      </div>
+
+      <div class="status-metrics">
+        <span id="mistakeDisplay" class="metric" aria-live="polite">Mistakes: 0</span>
+        <button id="pauseBtn" class="btn-subtle" type="button" aria-label="Pause Game">
+          <span id="timerDisplay">00:00</span> &#10074;&#10074;
+        </button>
+        <button id="themeBtn" class="btn-subtle" type="button" aria-label="Switch Theme">Theme</button>
+      </div>
+    </header>
+
+    <!-- Main Play Area -->
+    <main class="play-area">
+      <div class="board-wrapper">
+        <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku Board"></div>
+
+        <!-- Anti-Peek Pause Overlay (REQ-UI-08) -->
+        <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+          <h2>Game Paused</h2>
+          <p id="pauseStats">Time: 00:00</p>
+          <button id="resumeBtn" class="btn-primary" type="button">Resume Game</button>
+        </div>
+
+        <!-- Win Overlay (REQ-MATH-12) -->
+        <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+          <h2>Puzzle Solved!</h2>
+          <p id="winStats"></p>
+          <button id="winNewGameBtn" class="btn-primary" type="button">Play Next Puzzle</button>
+        </div>
+      </div>
+      <!-- Controls & Progressive Hint Panel -->
+      <section class="controls-panel">
+        <!-- Progressive 4-Tier Hint Drawer (REQ-HINT-02) -->
+        <div id="hintCard" class="hint-card hidden" aria-live="polite">
+          <div class="hint-header">
+            <span id="hintBadge" class="hint-badge">Strategy</span>
+            <span id="hintTierLabel" class="hint-tier">Tier 1 of 4</span>
+            <button id="closeHintBtn" class="btn-icon" type="button" aria-label="Close Hint">&times;</button>
+          </div>
+          <p id="hintText" class="hint-text"></p>
+          <div class="hint-actions">
+            <button id="nextTierBtn" class="btn-secondary" type="button">Tell Me More</button>
+            <button id="fillNotesBtn" class="btn-secondary hidden" type="button">Fill Unit Notes</button>
+            <button id="applyHintBtn" class="btn-primary hidden" type="button">Apply Hint</button>
+          </div>
+        </div>
+
+        <!-- Gameplay Tools (REQ-UI-01, REQ-UI-09) -->
+        <div class="tool-bar">
+          <button id="undoBtn" class="tool-btn" type="button" aria-label="Undo">Undo</button>
+          <button id="redoBtn" class="tool-btn" type="button" aria-label="Redo">Redo</button>
+          <button id="eraseBtn" class="tool-btn" type="button" aria-label="Erase">Erase</button>
+          <button id="notesBtn" class="tool-btn" type="button" aria-pressed="false">
+            Notes <span id="notesBadge" class="notes-badge">OFF</span>
+          </button>
+          <button id="hintBtn" class="tool-btn" type="button" aria-label="Get Hint">Hint</button>
+        </div>
+
+        <!-- Number Pad 1-9 with Remaining Counters (REQ-UI-11) -->
+        <div id="numberPad" class="number-pad" role="group" aria-label="Number Pad"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Destructive Action Confirmation Modal (REQ-UI-02) -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="confirmTitle">Confirm Action</h3>
+      <p id="confirmMessage">Are you sure? Current progress will be lost.</p>
+      <div class="modal-actions">
+        <button id="confirmCancelBtn" class="btn-secondary" type="button">Cancel</button>
+        <button id="confirmOkBtn" class="btn-danger" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
