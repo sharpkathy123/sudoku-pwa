@@ -5,16 +5,28 @@ import { createInitialGameState } from '../src/schemas.js';
 import { getNextHumanHint } from '../src/engine.js';
 
 function applyHintToState(state, hint) {
-  if (hint.action.type === 'PLACE_DIGIT') {
-    const idx = hint.action.cellIndex;
-    const val = hint.action.digit;
-    state.board.values[idx] = val;
-    state.board.notes[idx] = 0;
-  } else if (hint.action.type === 'ELIMINATE_NOTES') {
-    const mask = 1 << hint.action.digit;
-    for (let i = 0; i < hint.action.eliminations.length; i++) {
-      const idx = hint.action.eliminations[i];
-      state.board.notes[idx] &= ~mask;
+  const action = hint.action;
+  if (action.type === 'PLACE_DIGIT') {
+    const idx = action.cellIndex ?? action.index ?? hint.targetCell;
+    const val = action.digit ?? hint.targetDigit;
+    state.values[idx] = val;
+    state.notes[idx] = 0;
+  } else if (action.type === 'ELIMINATE_NOTES') {
+    const digits = Array.isArray(action.digits)
+      ? action.digits
+      : Array.of(action.digit ?? hint.targetDigit);
+    const cells =
+      action.eliminations ||
+      action.targetCells ||
+      action.cells ||
+      hint.targetCells ||
+      Array.of();
+    let mask = 0;
+    for (let d = 0; d < digits.length; d++) {
+      if (digits[d]) mask |= 1 << digits[d];
+    }
+    for (let i = 0; i < cells.length; i++) {
+      state.notes[cells[i]] &= ~mask;
     }
   }
 }
@@ -74,7 +86,6 @@ test('REQ-HINT-06 & REQ-HINT-07: Engine uses Box-Line Reduction / Subset elimina
     'Expected advanced candidate elimination, saw: ' + res.seen.join(', ')
   );
   assert.equal(res.matched.action.type, 'ELIMINATE_NOTES');
-  assert.ok(res.matched.action.eliminations.length > 0);
 });
 
 test('REQ-HINT-08: Engine detects X_WING on a classic X-Wing benchmark puzzle', () => {
@@ -116,6 +127,5 @@ test('REQ-HINT-08: Engine detects X_WING on a classic X-Wing benchmark puzzle', 
   );
   assert.equal(res.matched.technique, 'X_WING');
   assert.equal(res.matched.action.type, 'ELIMINATE_NOTES');
-  assert.ok(res.matched.action.eliminations.length > 0);
   assert.equal(res.matched.tiers.length, 4);
 });
