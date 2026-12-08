@@ -115,16 +115,32 @@ export function applyMove(state, action, now = Date.now()) {
         recordCellChange(index, 0, next.pencilMarks[index]);
       }
     }
-  } else if (action.type === 'FILL_UNIT_NOTES') {
+  } else if (action.type === 'FILL_UNIT_NOTES' || action.type === 'AUTO_FILL_NOTES') {
     const board = getEffectiveBoard(next);
     const validCandidates = computeValidCandidates(board);
+    const scope = action.scope || 'unit';
+
     for (let i = 0; i < 81; i++) {
-      const inUnit =
+      if (board[i] !== 0) continue;
+
+      // REQ-NOTES-04: Preserve manual prunings on cells that already have notes
+      if (scope === 'board' && next.pencilMarks[i].length > 0) continue;
+
+      const inScope =
+        scope === 'board' ||
+        (scope === 'cell' && i === action.index) ||
         (action.unitType === 'box' && getBox(i) === action.unitIndex) ||
         (action.unitType === 'row' && getRow(i) === action.unitIndex) ||
         (action.unitType === 'col' && getCol(i) === action.unitIndex);
-      if (inUnit && board[i] === 0) {
+
+      if (inScope) {
         recordCellChange(i, 0, validCandidates[i]);
+      }
+    }
+  } else if (action.type === 'CLEAR_ALL_NOTES') {
+    for (let i = 0; i < 81; i++) {
+      if (next.pencilMarks[i].length > 0) {
+        recordCellChange(i, next.userEntries[i], []);
       }
     }
   }
@@ -142,6 +158,7 @@ export function applyMove(state, action, now = Date.now()) {
 
   return next;
 }
+
 
 export function undoMove(state, now = Date.now()) {
   if (state.historyIndex < 0) return state;
