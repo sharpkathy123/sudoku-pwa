@@ -1,0 +1,429 @@
+// src/app.js
+import { DIGITS, createInitialGameState } from './schemas.js';
+import {
+  getRow,
+  getCol,
+  getPeers,
+  generatePuzzle,
+  getEffectiveBoard,
+  getNextHumanHint
+} from './engine.js';
+import {
+  applyMove,
+  undoMove,
+  redoMove,
+  serializeState,
+  hydrateState
+} from './state.js';
+
+const STORAGE_KEY = 'sudoku_studio_active_v1';
+const THEME_KEY = 'sudoku_studio_theme_v1';
+const THEMES = ['light', 'dark', 'high-contrast'];
+
+let state = null;
+let selectedCell = 0;
+let notesMode = false;
+let lockedDigit = null;
+let activeHint = null;
+let hintTier = 1;
+let lastTick = Date.now();
+let saveTimer = null;
+let pendingConfirmAction = null;
+
+const el = (id) => document.getElementById(id);
+
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (state) {
+      localStorage.setItem(STORAGE_KEY, serializeState(state));
+    }
+  }, 150);
+}
+
+function formatTime(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+  const secs = String(totalSec % 60).padStart(2, '0');
+  return mins + ':' + secs;
+}
+
+function startNewGame(difficulty) {
+  const diff = difficulty || el('difficultySelect').value || 'medium';
+  const puzzle = generatePuzzle(diff);
+  state = createInitialGameState({
+    puzzleId: puzzle.puzzleId,
+    difficulty: diff,
+    givens: puzzle.givens,
+    solution: puzzle.solution
+  });
+  activeHint = null;
+  hintTier = 1;
+  lockedDigit = null;
+  lastTick = Date.now();
+  el('difficultySelect').value = diff;
+  scheduleSave();
+  render();
+}
+
+function resetCurrentGame() {
+  if (!state) return;
+  state = createInitialGameState({
+    puzzleId: state.puzzleId,
+    difficulty: state.difficulty,
+    givens: state.givens,
+    solution: state.solution
+  });
+  activeHint = null;
+  hintTier = 1;
+  lockedDigit = null;
+  lastTick = Date.now();
+  scheduleSave();
+  render();
+}
+
+function renderGrid() {
+  const grid = el('sudokuGrid');
+  grid.innerHTML = '';
+  const board = getEffectiveBoard(state);
+  const selectedVal = board[selectedCell];
+  const peers = getPeers(selectedCell);
+  const hintCells = activeHint && hintTier >= 3 ? new Set(activeHint.targetCells) : new Set();
+
+  for (let i = 0; i < 81; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.setAttribute('role', 'gridcell');
+    cell.setAttribute('tabindex', i === selectedCell ? '0' : '-1');
+    cell.dataset.index = String(i);
+    cell.dataset.row = String(getRow(i));
+    cell.dataset.col = String(getCol(i));
+
+    const val = board[i];
+    const isGiven = state.givens[i] !== 0;
+    const isError = !isGiven && val !== 0 && val !== state.solution[i];
+
+    if (peers.has(i)) cell.classList.add('is-peer');
+    if (selectedVal !== 0 && val === selectedVal) cell.classList.add('is-match');
+    if (i === selectedCell) cell.classList.add('is-selected');
+    if (hintCells.has(i)) cell.classList.add('is-hint');
+    if (isError) cell.classList.add('is-error');
+
+    if (val !== 0) {
+      cell.classList.add(isGiven ? 'is-given' : 'is-entry');
+      cell.textContent = String(val);
+      cell.setAttribute('aria-label', 'Row ' + (getRow(i) + 1) + ' Col ' + (getCol(i) + 1) + ', ' + val);
+    } else if (state.pencilMarks[i].length > 0) {
+      const notesBox = document.createElement('div');
+      notesBox.className = 'notes-grid';
+      for (const d of DIGITS) {
+        const span = document.createElement('span');
+        span.className = 'note-digit';
+        span.textContent = state.pencilMarks[i].includes(d) ? String(d) : '';
+        notesBox.appendChild(span);
+      }
+      cell.appendChild(notesBox);
+      cell.setAttribute('aria-label', 'Row ' + (getRow(i) + 1) + ' Col ' + (getCol(i) + 1) + ', Notes ' + state.pencilMarks[i].join(' '));
+    } else {
+      cell.setAttribute('aria-label', 'Row ' + (getRow(i) + 1) + ' Col ' + (getCol(i) + 1) + ', Empty');
+    }
+
+    cell.addEventListener('click', () => handleCellTap(i));
+    grid.appendChild(cell);
+  }
+}
+
+function renderNumberPad() {
+  const pad = el('numberPad');
+  pad.innerHTML = '';
+  const board = getEffectiveBoard(state);
+
+  for (const d of DIGITS) {
+    const validCount = board.filter((v, idx) => v === d && state.solution[idx] === d).length;
+    const remaining = Math.max(0, 9 - validCount);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'num-btn';
+    if (lockedDigit === d) btn.classList.add('is-locked');
+    if (remaining === 0) btn.classList.add('is-complete');
+
+    const digitSpan = document.createElement('span');
+    digitSpan.textContent = String(d);
+    const remSpan = document.createElement('span');
+    remSpan.className = 'num-rem';
+    remSpan.textContent = String(remaining);
+
+    btn.appendChild(digitSpan);
+    btn.appendChild(remSpan);
+    btn.addEventListener('click', () => handleDigitInput(d));
+    pad.appendChild(btn);
+  }
+}
+function renderHintDrawer() {
+  const card = el('hintCard');
+  if (!activeHint) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+  el('hintBadge').textContent = activeHint.technique.replace(/_/g, ' ');
+  el('hintTierLabel').textContent = 'Tier ' + hintTier + ' of 4';
+
+  const tierText = hintTier === 1
+    ? activeHint.tiers.tier1
+    : hintTier === 2
+      ? activeHint.tiers.tier2
+      : activeHint.tiers.tier3;
+  el('hintText').textContent = tierText;
+
+  el('nextTierBtn').classList.toggle('hidden', hintTier >= 3);
+  el('applyHintBtn').classList.toggle('hidden', hintTier < 3);
+  el('applyHintBtn').textContent = activeHint.tiers.tier4Label;
+
+  const showFillNotes = hintTier >= 2 && activeHint.requiresNotes && activeHint.targetUnit;
+  el('fillNotesBtn').classList.toggle('hidden', !showFillNotes);
+}
+
+function render() {
+  if (!state) return;
+  el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
+  el('timerDisplay').textContent = formatTime(state.elapsedMs);
+  el('notesBtn').setAttribute('aria-pressed', String(notesMode));
+  el('notesBadge').textContent = notesMode ? 'ON' : 'OFF';
+
+  el('pauseOverlay').classList.toggle('hidden', state.status !== 'paused');
+  el('pauseStats').textContent = 'Time: ' + formatTime(state.elapsedMs) + ' | Mistakes: ' + state.mistakeCount;
+
+  el('winOverlay').classList.toggle('hidden', state.status !== 'won');
+  el('winStats').textContent = 'Solved in ' + formatTime(state.elapsedMs) + ' with ' + state.mistakeCount + ' mistakes and ' + state.hintCount + ' hints.';
+
+  renderGrid();
+  renderNumberPad();
+  renderHintDrawer();
+}
+
+function handleCellTap(index) {
+  selectedCell = index;
+  if (lockedDigit !== null && state.givens[index] === 0) {
+    applyDigitToCell(index, lockedDigit);
+  } else {
+    render();
+  }
+}
+
+function handleDigitInput(digit) {
+  if (state.status !== 'playing') return;
+  if (lockedDigit === digit) {
+    lockedDigit = null;
+    render();
+    return;
+  }
+  if (state.givens[selectedCell] !== 0) {
+    lockedDigit = digit;
+    render();
+    return;
+  }
+  applyDigitToCell(selectedCell, digit);
+}
+
+function applyDigitToCell(index, digit) {
+  const action = notesMode
+    ? { type: 'TOGGLE_NOTE', index, digit }
+    : { type: 'SET_DIGIT', index, digit };
+  state = applyMove(state, action);
+  activeHint = null;
+  scheduleSave();
+  render();
+}
+
+function openConfirm(title, message, onConfirm) {
+  el('confirmTitle').textContent = title;
+  el('confirmMessage').textContent = message;
+  pendingConfirmAction = onConfirm;
+  el('confirmModal').classList.remove('hidden');
+}
+
+function closeConfirm() {
+  pendingConfirmAction = null;
+  el('confirmModal').classList.add('hidden');
+}
+
+function setPaused(paused) {
+  if (!state || state.status === 'won') return;
+  state.status = paused ? 'paused' : 'playing';
+  lastTick = Date.now();
+  scheduleSave();
+  render();
+}
+
+function bindEvents() {
+  el('newGameBtn').addEventListener('click', () => {
+    openConfirm('Start New Game?', 'Your current board progress will be replaced.', () => {
+      startNewGame(el('difficultySelect').value);
+    });
+  });
+
+  el('resetBtn').addEventListener('click', () => {
+    openConfirm('Reset Board?', 'All entries and notes on this puzzle will be cleared.', () => {
+      resetCurrentGame();
+    });
+  });
+
+  el('confirmCancelBtn').addEventListener('click', closeConfirm);
+  el('confirmOkBtn').addEventListener('click', () => {
+    if (pendingConfirmAction) pendingConfirmAction();
+    closeConfirm();
+  });
+
+  el('undoBtn').addEventListener('click', () => {
+    state = undoMove(state);
+    activeHint = null;
+    scheduleSave();
+    render();
+  });
+
+  el('redoBtn').addEventListener('click', () => {
+    state = redoMove(state);
+    activeHint = null;
+    scheduleSave();
+    render();
+  });
+
+  el('eraseBtn').addEventListener('click', () => {
+    state = applyMove(state, { type: 'ERASE', index: selectedCell });
+    activeHint = null;
+    scheduleSave();
+    render();
+  });
+
+  el('notesBtn').addEventListener('click', () => {
+    notesMode = !notesMode;
+    render();
+  });
+
+  el('hintBtn').addEventListener('click', () => {
+    if (state.status !== 'playing') return;
+    activeHint = getNextHumanHint(state);
+    hintTier = 1;
+    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, 1);
+    render();
+  });
+
+  el('nextTierBtn').addEventListener('click', () => {
+    if (!activeHint) return;
+    hintTier = Math.min(3, hintTier + 1);
+    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, hintTier);
+    render();
+  });
+
+  el('fillNotesBtn').addEventListener('click', () => {
+    if (!activeHint || !activeHint.targetUnit) return;
+    state = applyMove(state, {
+      type: 'FILL_UNIT_NOTES',
+      unitType: activeHint.targetUnit.type,
+      unitIndex: activeHint.targetUnit.index
+    });
+    scheduleSave();
+    render();
+  });
+
+  el('applyHintBtn').addEventListener('click', () => {
+    if (!activeHint) return;
+    state = applyMove(state, { type: 'APPLY_HINT', hint: activeHint });
+    activeHint = null;
+    hintTier = 1;
+    scheduleSave();
+    render();
+  });
+
+  el('closeHintBtn').addEventListener('click', () => {
+    activeHint = null;
+    render();
+  });
+
+  el('pauseBtn').addEventListener('click', () => setPaused(true));
+  el('resumeBtn').addEventListener('click', () => setPaused(false));
+  el('winNewGameBtn').addEventListener('click', () => startNewGame(el('difficultySelect').value));
+
+  el('themeBtn').addEventListener('click', () => {
+    const current = document.documentElement.dataset.theme || 'light';
+    const nextTheme = THEMES[(THEMES.indexOf(current) + 1) % THEMES.length];
+    document.documentElement.dataset.theme = nextTheme;
+    localStorage.setItem(THEME_KEY, nextTheme);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state && state.status === 'playing') {
+      setPaused(true);
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!state || state.status !== 'playing') return;
+    if (e.key >= '1' && e.key <= '9') {
+      handleDigitInput(Number(e.key));
+    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+      state = applyMove(state, { type: 'ERASE', index: selectedCell });
+      scheduleSave();
+      render();
+    } else if (e.key === 'n' || e.key === 'N') {
+      notesMode = !notesMode;
+      render();
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      state = e.shiftKey ? redoMove(state) : undoMove(state);
+      scheduleSave();
+      render();
+    } else if (e.key === 'ArrowUp' && selectedCell >= 9) {
+      selectedCell -= 9;
+      render();
+    } else if (e.key === 'ArrowDown' && selectedCell < 72) {
+      selectedCell += 9;
+      render();
+    } else if (e.key === 'ArrowLeft' && selectedCell % 9 > 0) {
+      selectedCell -= 1;
+      render();
+    } else if (e.key === 'ArrowRight' && selectedCell % 9 < 8) {
+      selectedCell += 1;
+      render();
+    }
+  });
+
+  setInterval(() => {
+    if (state && state.status === 'playing' && !document.hidden) {
+      const now = Date.now();
+      state.elapsedMs += now - lastTick;
+      lastTick = now;
+      el('timerDisplay').textContent = formatTime(state.elapsedMs);
+    } else {
+      lastTick = Date.now();
+    }
+  }, 500);
+}
+
+function init() {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme && THEMES.includes(savedTheme)) {
+    document.documentElement.dataset.theme = savedTheme;
+  }
+
+  bindEvents();
+
+  const restored = hydrateState(localStorage.getItem(STORAGE_KEY));
+  if (restored && restored.status !== 'won') {
+    state = restored;
+    if (state.status === 'paused') state.status = 'playing';
+    el('difficultySelect').value = state.difficulty;
+    lastTick = Date.now();
+    render();
+  } else {
+    startNewGame('medium');
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+}
+
+init();
