@@ -316,6 +316,19 @@ function bindEvents() {
     state.maxHintTierUsed = Math.max(state.maxHintTierUsed, hintTier);
     render();
   });
+  el('autoNotesBtn').addEventListener('click', () => {
+    if (state.status !== 'playing') return;
+    state = applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' });
+    scheduleSave();
+    render();
+  });
+
+  el('clearNotesBtn').addEventListener('click', () => {
+    if (state.status !== 'playing') return;
+    state = applyMove(state, { type: 'CLEAR_ALL_NOTES' });
+    scheduleSave();
+    render();
+  });
 
   el('fillNotesBtn').addEventListener('click', () => {
     if (!activeHint || !activeHint.targetUnit) return;
