@@ -69,5 +69,5 @@ test('REQ-HINT-07: Hint engine detects Naked Pair and eliminates candidates from
 
   const hint = getNextHumanHint(state);
   assert.ok(hint !== null, 'Hint engine must return a valid deduction');
-  assert.equal(hint.action.type, 'PLACE_DIGIT');
+  assert.equal(hint.action.type, 'ELIMINATE_NOTES');
 });
