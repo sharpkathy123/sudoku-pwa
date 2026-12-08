@@ -2,8 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState } from '../src/schemas.js';
-import { solveUnique } from '../src/solver.js';
-import { getNextHumanHint } from '../src/engine.js';
+import { solveUnique, getNextHumanHint } from '../src/engine.js';
 
 function buildStateFromDigits(puzzleId, digits) {
   const solved = solveUnique(digits);
@@ -45,7 +44,6 @@ function runUntilTechnique(state, targetTechniques, maxSteps = 200) {
 }
 
 test('REQ-HINT-06 & REQ-HINT-07: Engine uses Box-Line Reduction / Subset eliminations on a hard puzzle', () => {
-  // Classic Hodoku / SudokuWiki Hard benchmark puzzle requiring locked candidates & pairs
   const givens = Array.of(
     0, 0, 0, 0, 0, 0, 0, 1, 2,
     0, 0, 0, 0, 3, 5, 0, 0, 0,
@@ -73,7 +71,6 @@ test('REQ-HINT-06 & REQ-HINT-07: Engine uses Box-Line Reduction / Subset elimina
 });
 
 test('REQ-HINT-08: Engine detects X_WING on a classic X-Wing benchmark puzzle', () => {
-  // Famous SudokuWiki X-Wing example puzzle
   const givens = Array.of(
     1, 0, 0, 0, 0, 0, 5, 6, 9,
     4, 9, 2, 0, 5, 6, 1, 0, 8,
