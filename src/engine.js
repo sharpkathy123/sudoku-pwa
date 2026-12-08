@@ -471,6 +471,188 @@ export function getNextHumanHint(state) {
     }
   }
 
+  // Step 6: Box-Line Reduction / Claiming (REQ-HINT-06)
+  for (const [unitType, unitList] of [
+    ['row', UNITS.rows],
+    ['col', UNITS.cols]
+  ]) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      for (const digit of DIGITS) {
+        const spots = unitList[uIdx].filter((i) => board[i] === 0 && candidates[i].includes(digit));
+        if (spots.length >= 2 && spots.length <= 3) {
+          const boxes = new Set(spots.map(getBox));
+          if (boxes.size === 1) {
+            const bIdx = [...boxes][0];
+            const eliminations = UNITS.boxes[bIdx].filter(
+              (i) => !spots.includes(i) && board[i] === 0 && candidates[i].includes(digit)
+            );
+            if (eliminations.length > 0) {
+              const lineLabel = (unitType === 'row' ? 'Row ' : 'Column ') + (uIdx + 1);
+              return createHintPayload({
+                technique: 'BOX_LINE_REDUCTION',
+                category: 'subset',
+                requiresNotes: true,
+                targetDigit: digit,
+                targetUnit: { type: 'box', index: bIdx },
+                targetCells: [...spots, ...eliminations],
+                action: {
+                  type: 'ELIMINATE_NOTES',
+                  changes: eliminations.map((index) => ({ index, digit }))
+                },
+                tiers: {
+                  tier1: 'Look for a Box-Line Reduction where all candidates for ' + digit + ' in a line fall inside one box.',
+                  tier2: 'In ' + lineLabel + ', the digit ' + digit + ' can only go inside Box ' + (bIdx + 1) + '.',
+                  tier3: 'Because ' + lineLabel + ' needs a ' + digit + ' inside Box ' + (bIdx + 1) + ', remove ' + digit + ' from all other cells in Box ' + (bIdx + 1) + '.',
+                  tier4Label: 'Remove candidate ' + digit + ' from Box ' + (bIdx + 1)
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Step 7: Naked Pairs & Hidden Pairs (REQ-HINT-07)
+  for (const [unitType, unitList] of [
+    ['box', UNITS.boxes],
+    ['row', UNITS.rows],
+    ['col', UNITS.cols]
+  ]) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      const unitCells = unitList[uIdx];
+      const unitLabel = (unitType === 'box' ? 'Box ' : unitType === 'row' ? 'Row ' : 'Column ') + (uIdx + 1);
+
+      // Naked Pairs
+      const bivalueCells = unitCells.filter((i) => board[i] === 0 && candidates[i].length === 2);
+      for (let a = 0; a < bivalueCells.length; a++) {
+        for (let b = a + 1; b < bivalueCells.length; b++) {
+          const c1 = bivalueCells[a];
+          const c2 = bivalueCells[b];
+          const pair = candidates[c1];
+          if (pair[0] === candidates[c2][0] && pair[1] === candidates[c2][1]) {
+            const changes = [];
+            for (const other of unitCells) {
+              if (other !== c1 && other !== c2 && board[other] === 0) {
+                for (const d of pair) {
+                  if (candidates[other].includes(d)) {
+                    changes.push({ index: other, digit: d });
+                  }
+                }
+              }
+            }
+            if (changes.length > 0) {
+              const pairStr = '{' + pair[0] + ', ' + pair[1] + '}';
+              return createHintPayload({
+                technique: 'NAKED_PAIR',
+                category: 'subset',
+                requiresNotes: true,
+                targetDigit: pair[0],
+                targetUnit: { type: unitType, index: uIdx },
+                targetCells: [c1, c2, ...changes.map((ch) => ch.index)],
+                action: { type: 'ELIMINATE_NOTES', changes },
+                tiers: {
+                  tier1: 'Fill in notes and scan for a Naked Pair - two cells sharing the exact same two candidates.',
+                  tier2: 'Look inside ' + unitLabel + ' for two cells restricted to ' + pairStr + '.',
+                  tier3: formatCoord(c1) + ' and ' + formatCoord(c2) + ' form a Naked Pair ' + pairStr + ' in ' + unitLabel + ', eliminating those digits from other cells in ' + unitLabel + '.',
+                  tier4Label: 'Eliminate ' + pairStr + ' from peers in ' + unitLabel
+                }
+              });
+            }
+          }
+        }
+      }
+      // Hidden Pairs
+      const digitPositions = {};
+      for (const d of DIGITS) {
+        const pos = unitCells.filter((i) => board[i] === 0 && candidates[i].includes(d));
+        if (pos.length === 2) digitPositions[d] = pos;
+      }
+      const twoSpotDigits = Object.keys(digitPositions).map(Number);
+      for (let a = 0; a < twoSpotDigits.length; a++) {
+        for (let b = a + 1; b < twoSpotDigits.length; b++) {
+          const d1 = twoSpotDigits[a];
+          const d2 = twoSpotDigits[b];
+          const p1 = digitPositions[d1];
+          const p2 = digitPositions[d2];
+          if (p1[0] === p2[0] && p1[1] === p2[1]) {
+            const changes = [];
+            for (const cellIdx of p1) {
+              for (const extra of candidates[cellIdx]) {
+                if (extra !== d1 && extra !== d2) {
+                  changes.push({ index: cellIdx, digit: extra });
+                }
+              }
+            }
+            if (changes.length > 0) {
+              const pairStr = '{' + d1 + ', ' + d2 + '}';
+              return createHintPayload({
+                technique: 'HIDDEN_PAIR',
+                category: 'subset',
+                requiresNotes: true,
+                targetDigit: d1,
+                targetUnit: { type: unitType, index: uIdx },
+                targetCells: [...p1],
+                action: { type: 'ELIMINATE_NOTES', changes },
+                tiers: {
+                  tier1: 'Look for a Hidden Pair - two digits that can only appear in the same two cells of a unit.',
+                  tier2: 'Examine ' + unitLabel + ' to see where ' + d1 + ' and ' + d2 + ' can fit.',
+                  tier3: 'In ' + unitLabel + ', ' + pairStr + ' only appear in ' + formatCoord(p1[0]) + ' and ' + formatCoord(p1[1]) + ', stripping all other candidates from those two cells.',
+                  tier4Label: 'Lock ' + pairStr + ' in ' + formatCoord(p1[0]) + ' & ' + formatCoord(p1[1])
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Step 8: X-Wing Pattern (REQ-HINT-08)
+  for (const digit of DIGITS) {
+    const rowPairs = [];
+    for (let r = 0; r < 9; r++) {
+      const cols = UNITS.rows[r].filter((i) => board[i] === 0 && candidates[i].includes(digit)).map(getCol);
+      if (cols.length === 2) rowPairs.push({ r, cols });
+    }
+    for (let a = 0; a < rowPairs.length; a++) {
+      for (let b = a + 1; b < rowPairs.length; b++) {
+        if (rowPairs[a].cols[0] === rowPairs[b].cols[0] && rowPairs[a].cols[1] === rowPairs[b].cols[1]) {
+          const [c1, c2] = rowPairs[a].cols;
+          const r1 = rowPairs[a].r;
+          const r2 = rowPairs[b].r;
+          const changes = [];
+          for (const c of [c1, c2]) {
+            for (const idx of UNITS.cols[c]) {
+              const row = getRow(idx);
+              if (row !== r1 && row !== r2 && board[idx] === 0 && candidates[idx].includes(digit)) {
+                changes.push({ index: idx, digit });
+              }
+            }
+          }
+          if (changes.length > 0) {
+            const corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
+            return createHintPayload({
+              technique: 'X_WING',
+              category: 'advanced',
+              requiresNotes: true,
+              targetDigit: digit,
+              targetUnit: { type: 'row', index: r1 },
+              targetCells: [...corners, ...changes.map((ch) => ch.index)],
+              action: { type: 'ELIMINATE_NOTES', changes },
+              tiers: {
+                tier1: 'Look for an X-Wing pattern on the digit ' + digit + ' across two parallel rows or columns.',
+                tier2: 'Compare the candidate positions for ' + digit + ' in Row ' + (r1 + 1) + ' and Row ' + (r2 + 1) + '.',
+                tier3: 'Digit ' + digit + ' forms an X-Wing in Rows ' + (r1 + 1) + ' & ' + (r2 + 1) + ' on Columns ' + (c1 + 1) + ' & ' + (c2 + 1) + ', eliminating ' + digit + ' from other rows in those columns.',
+                tier4Label: 'Eliminate ' + digit + ' along Columns ' + (c1 + 1) + ' & ' + (c2 + 1)
+              }
+            });
+          }
+        }
+      }
+    }
+  }
+
   const nextEmpty = board.findIndex((v) => v === 0);
   const digit = state.solution[nextEmpty];
   verifyPlacement(nextEmpty, digit, 'ADVANCED_DEDUCTION');
