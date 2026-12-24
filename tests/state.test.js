@@ -3,20 +3,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState, SCHEMA_VERSION } from '../src/schemas.js';
 import { applyMove, undoMove, redoMove, serializeState, hydrateState } from '../src/state.js';
+import { getPeers } from '../src/engine.js';
 
 const GIVENS = Array(81).fill(0);
 GIVENS[0] = 5; // Cell 0 is a read-only given
 const SOLUTION = Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
 SOLUTION[0] = 5;
 
-test('REQ-MATH-06: Initial given cells are immutable', () => {
+test('R2: Clues cannot be changed', () => {
   let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
   state = applyMove(state, { type: 'SET_DIGIT', index: 0, digit: 9 });
   assert.equal(state.givens[0], 5);
   assert.equal(state.userEntries[0], 0, 'Player cannot overwrite a given cell');
 });
 
-test('REQ-UI-09: Entering a digit automatically strips that digit from peers pencil marks', () => {
+test("R4: Placing a digit removes it from its peers' notes", () => {
   let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
   // Add pencil mark '4' to Cell 1 and Cell 2 (same row)
   state = applyMove(state, { type: 'TOGGLE_NOTE', index: 1, digit: 4 });
@@ -28,7 +29,7 @@ test('REQ-UI-09: Entering a digit automatically strips that digit from peers pen
   assert.deepEqual(state.pencilMarks[2], [], 'Peer pencil mark must be auto-cleared');
 });
 
-test('REQ-ONLINE-01, REQ-ONLINE-03, REQ-ONLINE-05: Serialization preserves Undo/Redo stack and checks schemaVersion', () => {
+test('R5: A saved game comes back with its undo and redo history', () => {
   let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
   state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: 2 });
   state = applyMove(state, { type: 'SET_DIGIT', index: 2, digit: 3 });
@@ -43,4 +44,24 @@ test('REQ-ONLINE-01, REQ-ONLINE-03, REQ-ONLINE-05: Serialization preserves Undo/
 
   const redone = redoMove(undone);
   assert.equal(redone.userEntries[2], 3, 'Redo after page reload must restore undone move');
+});
+
+test('R2: A wrong entry counts as a mistake even with no visible clash', () => {
+  let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
+  const cell = GIVENS.findIndex((d) => d === 0);
+  // Pick a digit that clashes with no placed peer but is not the answer.
+  const board = GIVENS.map((g, i) => g || state.userEntries[i]);
+  const peers = [...getPeers(cell)].map((i) => board[i]);
+  const wrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => d !== SOLUTION[cell] && !peers.includes(d));
+  assert.ok(wrong, 'test board needs a cell with a non-clashing wrong digit');
+  state = applyMove(state, { type: 'SET_DIGIT', index: cell, digit: wrong });
+  assert.equal(state.mistakeCount, 1);
+});
+
+test('R5: A saved game from another version is not loaded', () => {
+  const state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
+  const other = JSON.parse(serializeState(state));
+  other.schemaVersion = SCHEMA_VERSION + 1;
+  assert.equal(hydrateState(JSON.stringify(other)), null);
+  assert.equal(hydrateState('not json'), null);
 });

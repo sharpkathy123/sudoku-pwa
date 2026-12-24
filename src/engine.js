@@ -194,7 +194,7 @@ function generateSolvedGrid() {
 
 const TARGET_CLUES = { easy: 38, medium: 30, hard: 25, expert: 22 };
 
-// Each level is defined by the hardest solving step a puzzle needs (REQ-MATH-09).
+// Each level is defined by the hardest solving step a puzzle needs (R1).
 export const TECHNIQUE_LEVEL = Object.freeze({
   FULL_HOUSE: 1,
   CROSS_HATCHING_BOX: 1,
@@ -376,7 +376,7 @@ export function getNextHumanHint(state) {
   // Visual techniques (Full House, cross-hatching, singles) read only the digits on the board.
   let candidates = computeValidCandidates(board);
 
-  // Note-based techniques read the same notes the player sees (REQ-HINT-09).
+  // Note-based techniques read the same notes the player sees (R3).
   // Every deduction below is sound as long as each cell's notes still contain
   // its answer, so that is checked first.
   const working = getWorkingCandidates(state, board);
@@ -653,7 +653,7 @@ export function getNextHumanHint(state) {
     }
   }
 
-  // Step 6: Box-Line Reduction / Claiming (REQ-HINT-06)
+  // Step 6: Box-Line Reduction / Claiming (R3)
   for (const [unitType, unitList] of [
     ['row', UNITS.rows],
     ['col', UNITS.cols]
@@ -695,7 +695,7 @@ export function getNextHumanHint(state) {
     }
   }
 
-  // Step 7: Naked Pairs & Hidden Pairs (REQ-HINT-07)
+  // Step 7: Naked Pairs & Hidden Pairs (R3)
   for (const [unitType, unitList] of [
     ['box', UNITS.boxes],
     ['row', UNITS.rows],
@@ -790,7 +790,7 @@ export function getNextHumanHint(state) {
     }
   }
 
-  // Step 8: X-Wing Pattern (REQ-HINT-08)
+  // Step 8: X-Wing Pattern (R3)
   for (const digit of DIGITS) {
     const rowPairs = [];
     for (let r = 0; r < 9; r++) {

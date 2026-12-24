@@ -12,7 +12,7 @@ const SOLUTION = Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
 SOLUTION[0] = 5;
 SOLUTION[1] = 8;
 
-test('REQ-NOTES-01 & REQ-NOTES-04: Auto-fill board notes populates empty cells and preserves manual note prunings', () => {
+test("R4: Auto Notes fills empty cells and keeps the player's own removals", () => {
   let state = createInitialGameState({ puzzleId: 'n1', givens: GIVENS, solution: SOLUTION });
 
   // Manually prune cell 2 so it only has [1, 2]
@@ -24,13 +24,13 @@ test('REQ-NOTES-01 & REQ-NOTES-04: Auto-fill board notes populates empty cells a
 
   // Cell 0 is a given -> must have no notes
   assert.deepEqual(state.pencilMarks[0], []);
-  // Cell 2 already had manual notes -> must preserve [1, 2] (REQ-NOTES-04)
+  // Cell 2 already had manual notes -> must preserve [1, 2] (R4)
   assert.deepEqual(state.pencilMarks[2], [1, 2]);
   // Cell 3 was completely empty -> must receive all valid candidates except 5 and 8 (in same row)
   assert.deepEqual(state.pencilMarks[3], [1, 2, 3, 4, 6, 7, 9]);
 });
 
-test('REQ-NOTES-02 & REQ-NOTES-03: Clear all notes empties pencil marks and is fully reversible via Undo', () => {
+test('R4: Clear Notes empties every note and can be undone', () => {
   let state = createInitialGameState({ puzzleId: 'n2', givens: GIVENS, solution: SOLUTION });
   state = applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' });
   assert.ok(state.pencilMarks[3].length > 0);

@@ -104,7 +104,7 @@ export function applyMove(state, action, now = Date.now()) {
       }
     } else if (hint.action.type === 'ELIMINATE_NOTES') {
       // A cell with no notes counts as holding every board candidate, so the
-      // elimination always leaves a visible, lasting change (REQ-HINT-09).
+      // elimination always leaves a visible, lasting change (R3).
       const board = getEffectiveBoard(next);
       const boardCandidates = computeValidCandidates(board);
       for (const { index, digit } of hint.action.changes) {
@@ -134,7 +134,7 @@ export function applyMove(state, action, now = Date.now()) {
     for (let i = 0; i < 81; i++) {
       if (board[i] !== 0) continue;
 
-      // REQ-NOTES-04: Preserve manual prunings on cells that already have notes
+      // R4: Preserve manual prunings on cells that already have notes
       if (scope === 'board' && next.pencilMarks[i].length > 0) continue;
 
       const inScope =

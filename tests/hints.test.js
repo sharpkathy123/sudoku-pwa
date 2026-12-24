@@ -29,7 +29,7 @@ const SAMPLE_SOLUTION = [
   6,9,5, 4,1,7, 3,8,2
 ];
 
-test('REQ-HINT-01 & REQ-HINT-02: First hint uses visual scanning (no notes required) with 4 progressive tiers', () => {
+test('R3: First hint uses visual scanning with four steps', () => {
   const state = createInitialGameState({
     puzzleId: 'sample',
     givens: SAMPLE_GIVENS,
@@ -48,7 +48,7 @@ test('REQ-HINT-01 & REQ-HINT-02: First hint uses visual scanning (no notes requi
   assert.equal(digit, SAMPLE_SOLUTION[index], 'Hint must never suggest an incorrect digit');
 });
 
-test('REQ-HINT-03: Hint engine intercepts player mistakes before suggesting forward steps', () => {
+test('R3: Mistakes are pointed out before any forward step', () => {
   let state = createInitialGameState({
     puzzleId: 'sample',
     givens: SAMPLE_GIVENS,
