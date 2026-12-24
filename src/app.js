@@ -472,7 +472,8 @@ function showBuildStamp() {
 
 // R7: when the installed app runs in a resizable window (iPad Split
 // View, Slide Over, Stage Manager), the system draws its window controls over
-// the top-left corner. The header then starts to the right of that corner.
+// the top of the window and blurs what is under them. The app then starts
+// below that strip.
 function watchWindowedMode() {
   const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const update = () => {

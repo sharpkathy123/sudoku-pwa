@@ -29,14 +29,16 @@ test('R6: The page shows when the loaded copy was published (code check)', () =>
 test('R7: Layout honours every safe-area inset and keeps clear of window controls (code check)', () => {
   const css = read('styles.css');
   for (const side of ['top', 'right', 'bottom', 'left']) {
-    assert.match(css, new RegExp('env\\(safe-area-inset-' + side + '\\)'), 'missing safe-area-inset-' + side);
+    assert.match(css, new RegExp('env\\(safe-area-inset-' + side + '[,)]'), 'missing safe-area-inset-' + side);
   }
-  // The header is the only thing at the top: it must start right of the
-  // window buttons (about 28 to 70 points in) whenever the app is in a window.
-  const zone = css.match(/\.is-windowed\s*\{[^}]*--window-controls-zone:\s*(\d+)px/);
-  assert.ok(zone && Number(zone[1]) >= 76, 'window-button zone must be at least 76px wide');
-  const topBar = css.slice(css.indexOf('.top-bar {'), css.indexOf('}', css.indexOf('.top-bar {')));
-  assert.match(topBar, /padding-left: var\(--window-controls-zone/, 'the header must start right of the window buttons');
+  // In a window, iPadOS draws its buttons and a blur over the top of the
+  // window (down to about 64 points) without reporting it as a safe area, so
+  // the whole app must start below that strip.
+  const band = css.match(/\.is-windowed\s*\{[^}]*--window-chrome-band:\s*(\d+)px/);
+  assert.ok(band && Number(band[1]) >= 44, 'window chrome band must be at least 44px tall');
+  const shell = css.slice(css.indexOf('.app-shell {'), css.indexOf('}', css.indexOf('.app-shell {')));
+  assert.match(shell, /env\(safe-area-inset-top, 0px\) \+ var\(--window-chrome-band/, 'the app must start below the window chrome');
+  assert.doesNotMatch(css, /--window-controls-zone/, 'no sideways gap: the app sits below the window chrome instead');
   assert.match(read('src/app.js'), /classList\.toggle\('is-windowed'/);
 });
 
