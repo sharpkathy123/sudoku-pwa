@@ -25,7 +25,7 @@ const SAMPLE_GIVENS = [
   0,0,5, 0,1,0, 3,0,0
 ];
 
-test('REQ-MATH-01 & REQ-MATH-02: Grid has 81 cells partitioned into 9 rows, cols, and boxes', () => {
+test('R1: Grid has 81 cells in 9 rows, columns and boxes', () => {
   for (let i = 0; i < 81; i++) {
     const r = getRow(i);
     const c = getCol(i);
@@ -36,7 +36,7 @@ test('REQ-MATH-01 & REQ-MATH-02: Grid has 81 cells partitioned into 9 rows, cols
   }
 });
 
-test('REQ-MATH-05: Every cell has exactly 20 distinct peers', () => {
+test('R1: Every cell has exactly 20 peers', () => {
   for (let i = 0; i < 81; i++) {
     const peers = getPeers(i);
     assert.equal(peers.size, 20, `Cell ${i} must have exactly 20 peers`);
@@ -44,7 +44,7 @@ test('REQ-MATH-05: Every cell has exactly 20 distinct peers', () => {
   }
 });
 
-test('REQ-MATH-07: Exact-Cover solver proves unique solution (count === 1) and catches multi-solution grids', () => {
+test('R1: The solver proves a unique solution and catches puzzles with several', () => {
   const result = countSolutions(SAMPLE_GIVENS, 2);
   assert.equal(result.count, 1, 'Valid puzzle must have exactly 1 solution');
   assert.equal(result.solution.length, 81);
@@ -59,7 +59,7 @@ test('REQ-MATH-07: Exact-Cover solver proves unique solution (count === 1) and c
   assert.equal(multiResult.count, 2, 'Under-constrained board must report multiple solutions');
 });
 
-test('REQ-MATH-08 & REQ-MATH-09: Generated puzzles have >= 17 clues, >= 8 distinct digits, and 1 unique solution', () => {
+test('R1: Generated puzzles have at least 17 clues, 8 different digits and one solution', () => {
   const puzzle = generatePuzzle('medium');
   const nonZeroClues = puzzle.givens.filter((d) => d !== 0);
   const distinctDigits = new Set(nonZeroClues);
@@ -69,7 +69,7 @@ test('REQ-MATH-08 & REQ-MATH-09: Generated puzzles have >= 17 clues, >= 8 distin
   assert.equal(countSolutions(puzzle.givens, 2).count, 1, 'Generated puzzle must have a unique solution');
 });
 
-test('REQ-MATH-10 & REQ-MATH-12: Peer conflict detection and win condition', () => {
+test('R2: Peer clashes are detected and a complete correct board wins', () => {
   const { solution } = countSolutions(SAMPLE_GIVENS, 2);
   assert.equal(isBoardValid(solution), true);
   assert.equal(isBoardComplete(solution), true);

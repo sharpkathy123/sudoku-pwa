@@ -5,7 +5,7 @@ import { createInitialGameState } from '../src/schemas.js';
 import { generatePuzzle, getNextHumanHint, ratePuzzle, DIFFICULTY_LEVEL } from '../src/engine.js';
 import { applyMove } from '../src/state.js';
 
-// REQ-HINT-09: every hint must leave the game in a new state, so pressing Hint
+// R3: every hint must leave the game in a new state, so pressing Hint
 // always moves forward. Checked by playing whole puzzles on hints alone.
 function playOnHints(puzzle, withAutoNotes) {
   let state = createInitialGameState({ puzzleId: 'p', givens: puzzle.givens, solution: puzzle.solution });
@@ -24,7 +24,7 @@ function playOnHints(puzzle, withAutoNotes) {
 }
 
 for (const difficulty of Object.keys(DIFFICULTY_LEVEL)) {
-  test('REQ-HINT-09 & REQ-MATH-09: ' + difficulty + ' puzzles solve on hints alone, never harder than their level', () => {
+  test('R1: ' + difficulty + ' puzzles solve on hints alone, never harder than their level', () => {
     for (let n = 0; n < 2; n++) {
       const puzzle = generatePuzzle(difficulty, 500);
       assert.ok(ratePuzzle(puzzle.givens, puzzle.solution) <= DIFFICULTY_LEVEL[difficulty]);
@@ -37,7 +37,7 @@ for (const difficulty of Object.keys(DIFFICULTY_LEVEL)) {
   });
 }
 
-test('REQ-HINT-09: A note that removes a needed number is caught before any deduction', () => {
+test('R3: A note that removes a needed number is caught before any deduction', () => {
   const puzzle = generatePuzzle('hard', 300);
   let state = createInitialGameState({ puzzleId: 'p', givens: puzzle.givens, solution: puzzle.solution });
   state = applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' });

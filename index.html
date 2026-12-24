@@ -14,7 +14,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header: Session controls isolated from gameplay buttons (REQ-UI-01) -->
+    <!-- Top Header: Session controls isolated from gameplay buttons (R7) -->
     <header class="top-bar">
       <div class="session-controls">
         <select id="difficultySelect" aria-label="Difficulty">
@@ -42,14 +42,14 @@
       <div class="board-wrapper">
         <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku Board"></div>
 
-        <!-- Anti-Peek Pause Overlay (REQ-UI-08) -->
+        <!-- Anti-Peek Pause Overlay (R7) -->
         <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true">
           <h2>Game Paused</h2>
           <p id="pauseStats">Time: 00:00</p>
           <button id="resumeBtn" class="btn-primary" type="button">Resume Game</button>
         </div>
 
-        <!-- Win Overlay (REQ-MATH-12) -->
+        <!-- Win Overlay (R2) -->
         <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
           <h2>Puzzle Solved!</h2>
           <p id="winStats"></p>
@@ -58,7 +58,7 @@
       </div>
       <!-- Controls & Progressive Hint Panel -->
       <section class="controls-panel">
-        <!-- Progressive 4-Tier Hint Drawer (REQ-HINT-02) -->
+        <!-- Progressive 4-Tier Hint Drawer (R3) -->
         <div id="hintCard" class="hint-card hidden" aria-live="polite">
           <div class="hint-header">
             <span id="hintBadge" class="hint-badge">Strategy</span>
@@ -73,7 +73,7 @@
           </div>
         </div>
 
-        <!-- Gameplay Tools (REQ-UI-01, REQ-UI-09) -->
+        <!-- Gameplay Tools (R7, R4) -->
         <div class="tool-bar">
           <button id="undoBtn" class="tool-btn" type="button" aria-label="Undo">Undo</button>
           <button id="redoBtn" class="tool-btn" type="button" aria-label="Redo">Redo</button>
@@ -86,14 +86,14 @@
           <button id="clearNotesBtn" class="tool-btn" type="button" aria-label="Clear All Notes">Clear Notes</button>
         </div>
 
-        <!-- Number Pad 1-9 with Remaining Counters (REQ-UI-11) -->
+        <!-- Number Pad 1-9 with Remaining Counters (R7) -->
         <div id="numberPad" class="number-pad" role="group" aria-label="Number Pad"></div>
         <p id="buildInfo" class="build-info" title="When this copy of the app was published. Not when your game was saved."></p>
       </section>
     </main>
   </div>
 
-  <!-- Destructive Action Confirmation Modal (REQ-UI-02) -->
+  <!-- Destructive Action Confirmation Modal (R7) -->
   <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3 id="confirmTitle">Confirm Action</h3>

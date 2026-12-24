@@ -36,21 +36,21 @@ function assertFirstStepIs(state, technique) {
   }
 }
 
-test('REQ-HINT-06: Engine detects BOX_LINE_REDUCTION (Claiming) when it is the first available step', () => {
+test('R3: Finds Claiming when it is the first step available', () => {
   assertFirstStepIs(
     stateFrom('blr', '012600000040010000970400200159876324823549007764123589030000700690050038080360090'),
     'BOX_LINE_REDUCTION'
   );
 });
 
-test('REQ-HINT-07: Engine detects HIDDEN_PAIR when it is the first available step', () => {
+test('R3: Finds a Hidden Pair when it is the first step available', () => {
   assertFirstStepIs(
     stateFrom('hidden_pair', '670100030230060500195340860526400378983500146417638200061000020059200680842906703'),
     'HIDDEN_PAIR'
   );
 });
 
-test('REQ-HINT-08: Engine detects X_WING from the notes the player has', () => {
+test('R3: Finds an X-Wing from the notes the player has', () => {
   assertFirstStepIs(
     stateFrom(
       'xwing',
@@ -61,14 +61,14 @@ test('REQ-HINT-08: Engine detects X_WING from the notes the player has', () => {
   );
 });
 
-test('REQ-HINT-07: Engine detects NAKED_PAIR when it is the first available step', () => {
+test('R3: Finds a Naked Pair when it is the first step available', () => {
   assertFirstStepIs(
     stateFrom('naked_pair', '106034058009080000083100060004008310918320070007401829005209080801040502002800700'),
     'NAKED_PAIR'
   );
 });
 
-test('REQ-HINT-01: Engine detects POINTING_PAIR when it is the first available step', () => {
+test('R3: Finds a Pointing Pair when it is the first step available', () => {
   assertFirstStepIs(
     stateFrom('pointing', '000400000070063000000050120600000300009005000358000004000910000921004070003002910'),
     'POINTING_PAIR'

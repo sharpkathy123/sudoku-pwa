@@ -12,7 +12,7 @@ export function assertInvariant(condition, message) {
 }
 
 /**
- * Canonical Game State JSON Contract (REQ-ONLINE-01, REQ-ONLINE-05)
+ * Canonical Game State JSON Contract (R5)
  */
 export function createInitialGameState({
   puzzleId,
@@ -35,7 +35,7 @@ export function createInitialGameState({
     solution: [...solution],
     userEntries: Array(81).fill(0),// 0 for empty, 1..9 for player entries
     pencilMarks: Array.from({ length: 81 }, () => []), // Sorted arrays of 1..9
-    history: [],                   // Linear stack of committed actions (REQ-ONLINE-03)
+    history: [],                   // Linear stack of committed actions (R5)
     historyIndex: -1,              // Pointer for Undo/Redo
     elapsedMs: 0,
     mistakeCount: 0,
@@ -46,7 +46,7 @@ export function createInitialGameState({
 }
 
 /**
- * Canonical 4-Tier Hint Payload Contract (REQ-HINT-02)
+ * Canonical 4-Tier Hint Payload Contract (R3)
  */
 export function createHintPayload({
   technique,       // e.g., 'CROSS_HATCHING_BOX', 'NAKED_SINGLE', 'POINTING_PAIR', 'ERROR_INTERCEPT'

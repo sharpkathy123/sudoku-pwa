@@ -39,7 +39,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 
 ## Project Architecture
 
-* **REQUIREMENTS.md** — Master Software Requirements Specification (REQ-MATH, REQ-ONLINE, REQ-UI, REQ-NOTES, REQ-HINT).
+* **REQUIREMENTS.md** — Seven rules (R1 to R7) that describe the whole app, each listing the tests that check it.
 * **index.html** — Semantic ARIA grid layout, progressive hint drawer, and confirmation modals.
 * **styles.css** — Responsive 100dvh viewport styling, 3 x 3 candidate micro-grids, and themes.
 * **src/schemas.js** — Canonical state/hint contracts and runtime mathematical invariant assertions.

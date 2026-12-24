@@ -82,7 +82,7 @@ html, body {
   height: 100dvh;
   max-width: 960px;
   margin: 0 auto;
-  /* REQ-UI-15: never place controls under the notch, home bar, or window controls. */
+  /* R7: never place controls under the notch, home bar, or window controls. */
   padding:
     max(8px, env(safe-area-inset-top))
     max(12px, env(safe-area-inset-right))
@@ -200,7 +200,7 @@ a.btn-subtle {
   border-bottom: none;
 }
 
-/* Layered Cell Highlights (REQ-UI-07) */
+/* Layered Cell Highlights (R7) */
 .cell.is-peer { background: var(--cell-peer); }
 .cell.is-match { background: var(--cell-match); }
 .cell.is-selected { background: var(--cell-selected); }
@@ -220,7 +220,7 @@ a.btn-subtle {
   color: var(--entry-color);
 }
 
-/* 3x3 Positional Candidate Micro-Grid (REQ-UI-06) */
+/* 3x3 Positional Candidate Micro-Grid (R7) */
 .notes-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -319,7 +319,7 @@ a.btn-subtle {
   opacity: 0.8;
 }
 
-/* Progressive Hint Card (REQ-HINT-02) */
+/* Progressive Hint Card (R3) */
 .hint-card {
   background: var(--surface);
   border: 2px solid var(--accent);
@@ -426,17 +426,22 @@ a.btn-subtle {
   display: none !important;
 }
 
-/* REQ-UI-15: installed app in a resizable iPad window. The window controls sit
+/* R7: installed app in a resizable iPad window. The window controls sit
    in the top-left corner, so keep a strip clear above the header. */
 .is-windowed .app-shell {
   padding-top: max(36px, env(safe-area-inset-top));
 }
 
-/* REQ-UI-14: when the loaded copy of the app was published. */
+/* R6: when the loaded copy of the app was published. */
 .build-info {
   margin: 0;
   font-size: 11px;
   text-align: center;
   color: var(--text-muted, var(--text));
   opacity: 0.75;
+}
+
+/* R7: while paused, the board's numbers and notes are hidden, not just covered. */
+.sudoku-grid.is-hidden > * {
+  visibility: hidden;
 }

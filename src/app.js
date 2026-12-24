@@ -193,6 +193,8 @@ function render() {
   el('notesBadge').textContent = notesMode ? 'ON' : 'OFF';
 
   el('pauseOverlay').classList.toggle('hidden', state.status !== 'paused');
+  // R7: pausing hides the numbers themselves, not just covers them.
+  el('sudokuGrid').classList.toggle('is-hidden', state.status === 'paused');
   el('pauseStats').textContent = 'Time: ' + formatTime(state.elapsedMs) + ' | Mistakes: ' + state.mistakeCount;
 
   el('winOverlay').classList.toggle('hidden', state.status !== 'won');
@@ -439,7 +441,7 @@ function init() {
 
   if ('serviceWorker' in navigator) {
     // When a new version's service worker takes over, reload once so the page
-    // shows the new version straight away (REQ-ONLINE-12).
+    // shows the new version straight away (R6).
     const hadController = Boolean(navigator.serviceWorker.controller);
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -457,7 +459,7 @@ function init() {
   }
 }
 
-// REQ-UI-14: show when the loaded copy of the app was published, so the
+// R6: show when the loaded copy of the app was published, so the
 // player can tell whether they have the latest version.
 function showBuildStamp() {
   const stamp = el('buildInfo');
@@ -468,7 +470,7 @@ function showBuildStamp() {
   });
 }
 
-// REQ-UI-15: when the installed app runs in a resizable window (iPad Split
+// R7: when the installed app runs in a resizable window (iPad Split
 // View, Slide Over, Stage Manager), the system draws its window controls over
 // the top-left corner. Keep a clear strip at the top so nothing sits under them.
 function watchWindowedMode() {
