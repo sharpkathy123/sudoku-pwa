@@ -3,7 +3,7 @@
 // exercised under Node. They fail if a later change drops the mechanism.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 
@@ -16,7 +16,9 @@ test('R6: The service worker always fetches fresh files online and caches every 
   assert.match(app, /controllerchange/, 'page must reload when a new version takes over');
   // Every file the page loads must be precached for offline play.
   const html = read('index.html');
-  for (const ref of [...html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)].map((m) => m[1])) {
+  const pageFiles = [...html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)].map((m) => m[1]);
+  const appFiles = readdirSync(new URL('../src/', import.meta.url)).map((f) => 'src/' + f);
+  for (const ref of [...pageFiles, ...appFiles]) {
     assert.ok(sw.includes("'./" + ref + "'"), ref + ' is loaded by the page but not precached');
   }
 });

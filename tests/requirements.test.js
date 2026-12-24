@@ -12,7 +12,11 @@ const rules = [...doc.matchAll(/^### (R\d+)\. /gm)].map((m) => m[1]);
 // Test names as written in the test files (a template name such as
 // 'R1: ' + difficulty + ' puzzles…' is expanded for each level).
 const testNames = [];
-for (const file of readdirSync(new URL('tests/', root)).filter((f) => f.endsWith('.test.js'))) {
+const testFiles = [
+  ...readdirSync(new URL('tests/', root)).filter((f) => f.endsWith('.test.js')),
+  ...readdirSync(new URL('tests/browser/', root)).filter((f) => f.endsWith('.browser.mjs')).map((f) => 'browser/' + f)
+];
+for (const file of testFiles) {
   const src = readFileSync(new URL('tests/' + file, root), 'utf8');
   for (const m of src.matchAll(/\btest\(\s*(['"])(.*?)\1\s*(\+\s*\w+\s*\+\s*(['"])(.*?)\4)?\s*,/g)) {
     if (m[3]) {

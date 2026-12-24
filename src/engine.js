@@ -1,5 +1,6 @@
 // src/engine.js
 import { DIGITS, assertInvariant, createHintPayload } from './schemas.js';
+import { EXPERT_BANK } from './expert-bank.js';
 
 export const getRow = (index) => Math.floor(index / 9);
 export const getCol = (index) => index % 9;
@@ -252,11 +253,64 @@ export function ratePuzzle(givens, solution) {
 }
 
 /**
+ * Reshuffles a puzzle without changing which solving steps it needs: swaps
+ * digits, reorders bands and stacks, reorders rows within a band and columns
+ * within a stack, and may flip it along the diagonal.
+ */
+export function reshufflePuzzle(givens, random = Math.random) {
+  const pick = (arr) => {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  };
+  const lineOrder = () => pick([0, 1, 2]).flatMap((band) => pick([0, 1, 2]).map((r) => band * 3 + r));
+  const rows = lineOrder();
+  const cols = lineOrder();
+  const digits = [0, ...pick(DIGITS)];
+  const flip = random() < 0.5;
+  return Array.from({ length: 81 }, (_, i) => {
+    const r = rows[Math.floor(i / 9)];
+    const c = cols[i % 9];
+    return digits[givens[flip ? c * 9 + r : r * 9 + c]];
+  });
+}
+
+/**
+ * Expert puzzles come from a bank of puzzles found ahead of time that each
+ * need an X-Wing (tools/find-expert-puzzles.mjs), reshuffled on every deal so
+ * repeats are rare. Finding one live takes about 30 seconds, too slow to wait for.
+ */
+function dealExpertPuzzle() {
+  const base = [...EXPERT_BANK[Math.floor(Math.random() * EXPERT_BANK.length)]].map(Number);
+  const givens = reshufflePuzzle(base);
+  const { count, solution } = countSolutions(givens, 2);
+  assertInvariant(count === 1, 'Expert bank puzzle must have a unique solution');
+  return {
+    puzzleId: 'puz_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+    difficulty: 'expert',
+    givens,
+    solution,
+    level: DIFFICULTY_LEVEL.expert,
+    clues: givens.filter((d) => d !== 0).length
+  };
+}
+
+/** Deals a puzzle for the level (R1): Expert from the bank, others generated live. */
+export function generatePuzzle(difficulty = 'medium', budgetMs = GENERATION_BUDGET_MS) {
+  if (difficulty === 'expert' && EXPERT_BANK.length > 0) return dealExpertPuzzle();
+  return generateRatedPuzzle(difficulty, budgetMs);
+}
+
+/**
  * Generates a unique puzzle that the hint engine can solve and whose hardest
  * step matches the difficulty. Tries until the time budget runs out, then
- * returns the closest solvable puzzle found (never a harder one).
+ * returns the closest solvable puzzle found (never a harder one). Used live for
+ * Easy to Hard, and ahead of time to find Expert puzzles for the bank.
  */
-export function generatePuzzle(difficulty = 'medium', budgetMs = GENERATION_BUDGET_MS) {
+export function generateRatedPuzzle(difficulty = 'medium', budgetMs = GENERATION_BUDGET_MS) {
   const targetLevel = DIFFICULTY_LEVEL[difficulty] ?? 2;
   const start = Date.now();
   let best = null;
@@ -790,46 +844,52 @@ export function getNextHumanHint(state) {
     }
   }
 
-  // Step 8: X-Wing Pattern (R3)
-  for (const digit of DIGITS) {
-    const rowPairs = [];
-    for (let r = 0; r < 9; r++) {
-      const cols = UNITS.rows[r].filter((i) => board[i] === 0 && candidates[i].includes(digit)).map(getCol);
-      if (cols.length === 2) rowPairs.push({ r, cols });
-    }
-    for (let a = 0; a < rowPairs.length; a++) {
-      for (let b = a + 1; b < rowPairs.length; b++) {
-        if (rowPairs[a].cols[0] === rowPairs[b].cols[0] && rowPairs[a].cols[1] === rowPairs[b].cols[1]) {
-          const [c1, c2] = rowPairs[a].cols;
-          const r1 = rowPairs[a].r;
-          const r2 = rowPairs[b].r;
+  // Step 8: X-Wing Pattern (R3), in both directions: a digit confined to the
+  // same two columns in two rows, or to the same two rows in two columns.
+  // Every step must work the same way whichever way the board is turned.
+  const orientations = [
+    { base: 'row', Base: 'Row', Cross: 'Column', lines: UNITS.rows, cross: UNITS.cols, lineOf: getRow, crossOf: getCol },
+    { base: 'col', Base: 'Column', Cross: 'Row', lines: UNITS.cols, cross: UNITS.rows, lineOf: getCol, crossOf: getRow }
+  ];
+  for (const o of orientations) {
+    for (const digit of DIGITS) {
+      const pairs = [];
+      for (let l = 0; l < 9; l++) {
+        const at = o.lines[l].filter((i) => board[i] === 0 && candidates[i].includes(digit)).map(o.crossOf);
+        if (at.length === 2) pairs.push({ l, at });
+      }
+      for (let a = 0; a < pairs.length; a++) {
+        for (let b = a + 1; b < pairs.length; b++) {
+          if (pairs[a].at[0] !== pairs[b].at[0] || pairs[a].at[1] !== pairs[b].at[1]) continue;
+          const [x1, x2] = pairs[a].at;
+          const l1 = pairs[a].l;
+          const l2 = pairs[b].l;
           const changes = [];
-          for (const c of [c1, c2]) {
-            for (const idx of UNITS.cols[c]) {
-              const row = getRow(idx);
-              if (row !== r1 && row !== r2 && board[idx] === 0 && candidates[idx].includes(digit)) {
+          for (const x of [x1, x2]) {
+            for (const idx of o.cross[x]) {
+              const line = o.lineOf(idx);
+              if (line !== l1 && line !== l2 && board[idx] === 0 && candidates[idx].includes(digit)) {
                 changes.push({ index: idx, digit });
               }
             }
           }
-          if (changes.length > 0) {
-            const corners = [r1 * 9 + c1, r1 * 9 + c2, r2 * 9 + c1, r2 * 9 + c2];
-            return createHintPayload({
-              technique: 'X_WING',
-              category: 'advanced',
-              requiresNotes: true,
-              targetDigit: digit,
-              targetUnit: { type: 'row', index: r1 },
-              targetCells: [...corners, ...changes.map((ch) => ch.index)],
-              action: { type: 'ELIMINATE_NOTES', changes },
-              tiers: {
-                tier1: 'Look for an X-Wing pattern on the digit ' + digit + ' across two parallel rows or columns.',
-                tier2: 'Compare the candidate positions for ' + digit + ' in Row ' + (r1 + 1) + ' and Row ' + (r2 + 1) + '.',
-                tier3: 'Digit ' + digit + ' forms an X-Wing in Rows ' + (r1 + 1) + ' & ' + (r2 + 1) + ' on Columns ' + (c1 + 1) + ' & ' + (c2 + 1) + ', eliminating ' + digit + ' from other rows in those columns.',
-                tier4Label: 'Eliminate ' + digit + ' along Columns ' + (c1 + 1) + ' & ' + (c2 + 1)
-              }
-            });
-          }
+          if (changes.length === 0) continue;
+          const corners = [l1, l2].flatMap((l) => o.lines[l].filter((i) => [x1, x2].includes(o.crossOf(i))));
+          return createHintPayload({
+            technique: 'X_WING',
+            category: 'advanced',
+            requiresNotes: true,
+            targetDigit: digit,
+            targetUnit: { type: o.base, index: l1 },
+            targetCells: [...corners, ...changes.map((ch) => ch.index)],
+            action: { type: 'ELIMINATE_NOTES', changes },
+            tiers: {
+              tier1: 'Look for an X-Wing pattern on the digit ' + digit + ' across two parallel rows or columns.',
+              tier2: 'Compare the candidate positions for ' + digit + ' in ' + o.Base + ' ' + (l1 + 1) + ' and ' + o.Base + ' ' + (l2 + 1) + '.',
+              tier3: 'Digit ' + digit + ' forms an X-Wing in ' + o.Base + 's ' + (l1 + 1) + ' & ' + (l2 + 1) + ' on ' + o.Cross + 's ' + (x1 + 1) + ' & ' + (x2 + 1) + ', eliminating ' + digit + ' from the rest of those ' + o.Cross.toLowerCase() + 's.',
+              tier4Label: 'Eliminate ' + digit + ' along ' + o.Cross + 's ' + (x1 + 1) + ' & ' + (x2 + 1)
+            }
+          });
         }
       }
     }

@@ -19,6 +19,7 @@ const ASSETS = [
   './icons/apple-touch-icon.png',
   './src/schemas.js',
   './src/engine.js',
+  './src/expert-bank.js',
   './src/state.js',
   './src/app.js'
 ];

@@ -9,7 +9,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 ## Features
 
 * **Provably Unique Puzzles:** Every generated board is verified via Exact Cover (Algorithm X) to guarantee at least 17 clues, at least 8 distinct starting digits, and **exactly one** valid solution.
-* **Difficulty You Can Trust:** Each puzzle is solved by the hint engine before you see it, and its level is set by the hardest step it needs: Easy needs only scanning, Medium needs a Naked Single, Hard needs notes (pairs, pointing, claiming), and Expert needs an X-Wing. Expert falls back to the hardest Hard puzzle it can find when no X-Wing puzzle turns up in time.
+* **Difficulty You Can Trust:** Each puzzle is solved by the hint engine before you see it, and its level is set by the hardest step it needs: Easy needs only scanning, Medium needs a Naked Single, Hard needs notes (pairs, pointing, claiming), and Expert needs an X-Wing. Expert puzzles come from a bank of checked X-Wing puzzles, reshuffled on every deal so repeats are rare.
 * **Human-Centric 4-Tier Hint System:** Scans the board in authentic human order—prioritizing visual cross-hatching and singles before suggesting pencil marks—and reveals guidance progressively:
   1. **Tier 1 (Conceptual Nudge):** Names the strategy and target digit without giving away coordinates.
   2. **Tier 2 (Region Focus):** Narrows focus to the specific Box, Row, or Column.
@@ -47,6 +47,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 * **src/state.js** — Immutable state reducer, Undo/Redo history stack, and localStorage serialization.
 * **src/app.js** — UI controller, keyboard/touch input handling, focus-aware timer, and persistence.
 * **sw.js** — Network-First Service Worker for automatic cache updates and offline support.
+* **src/expert-bank.js** — Expert puzzles found ahead of time by **tools/find-expert-puzzles.mjs**; each needs an X-Wing.
 * **icons/** — App icons for the home screen and browser tab (see icons/README.md).
 * **tests/*.test.js** — Automated requirements traceability test suite powered by Node.js. Technique tests use real mid-game boards where the technique is the first available step, and progress tests play whole puzzles on hints alone at every level.
 
@@ -57,3 +58,5 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 This repository uses Node.js's built-in test runner with zero external dependencies. Every push triggers GitHub Actions (.github/workflows/test.yml) to verify all requirements:
 
     node --test tests/*.test.js
+
+Real-browser checks (phone, iPad and desktop sizes) live in `tests/browser/` and run on GitHub through `.github/workflows/browser-tests.yml`.
