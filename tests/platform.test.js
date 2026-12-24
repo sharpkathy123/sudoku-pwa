@@ -31,7 +31,12 @@ test('R7: Layout honours every safe-area inset and keeps clear of window control
   for (const side of ['top', 'right', 'bottom', 'left']) {
     assert.match(css, new RegExp('env\\(safe-area-inset-' + side + '\\)'), 'missing safe-area-inset-' + side);
   }
-  assert.match(css, /\.is-windowed \.app-shell/);
+  // The header is the only thing at the top: it must start right of the
+  // window buttons (about 28 to 70 points in) whenever the app is in a window.
+  const zone = css.match(/\.is-windowed\s*\{[^}]*--window-controls-zone:\s*(\d+)px/);
+  assert.ok(zone && Number(zone[1]) >= 76, 'window-button zone must be at least 76px wide');
+  const topBar = css.slice(css.indexOf('.top-bar {'), css.indexOf('}', css.indexOf('.top-bar {')));
+  assert.match(topBar, /padding-left: var\(--window-controls-zone/, 'the header must start right of the window buttons');
   assert.match(read('src/app.js'), /classList\.toggle\('is-windowed'/);
 });
 
