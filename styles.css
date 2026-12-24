@@ -92,6 +92,8 @@ html, body {
 }
 
 .top-bar {
+  /* R7: stay clear of the iPad window buttons (0 unless in a window). */
+  padding-left: var(--window-controls-zone, 0px);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -426,10 +428,13 @@ a.btn-subtle {
   display: none !important;
 }
 
-/* R7: installed app in a resizable iPad window. The window controls sit
-   in the top-left corner, so keep a strip clear above the header. */
-.is-windowed .app-shell {
-  padding-top: max(36px, env(safe-area-inset-top));
+/* R7: installed app in a resizable iPad window. iPadOS draws the window
+   buttons in the top-left corner, just below the status bar, and does not
+   report them as a safe area. The header is the only thing at the top, so it
+   starts to the right of that corner. The width covers the buttons (about
+   28 to 70 points in from the edge) with room to spare. */
+.is-windowed {
+  --window-controls-zone: 80px;
 }
 
 /* R6: when the loaded copy of the app was published. */
