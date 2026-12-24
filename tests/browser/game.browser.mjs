@@ -107,3 +107,12 @@ test('R7: In a real browser, an iPad window keeps the top strip clear (browser c
   assert.ok(headerTop >= 48, 'header starts ' + headerTop + 'px down, inside the window strip');
   await context.close();
 });
+
+test('R7: In a real browser, a hint closes as soon as the board or notes change (browser check)', async () => {
+  const { context, page } = await openGame(SIZES.iPad);
+  await page.click('#hintBtn');
+  assert.ok(await page.isVisible('#hintCard'), 'the hint opens');
+  await page.click('#autoNotesBtn');
+  assert.ok(!(await page.isVisible('#hintCard')), 'the hint must close once the notes change');
+  await context.close();
+});

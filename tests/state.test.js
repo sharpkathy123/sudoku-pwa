@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState, SCHEMA_VERSION } from '../src/schemas.js';
-import { applyMove, undoMove, redoMove, serializeState, hydrateState, hasProgressToLose } from '../src/state.js';
+import { applyMove, undoMove, redoMove, serializeState, hydrateState, hasProgressToLose, unitHasCellsWithoutNotes } from '../src/state.js';
 import { getPeers } from '../src/engine.js';
 
 const GIVENS = Array(81).fill(0);
@@ -72,4 +72,12 @@ test('R7: New and Reset ask only when unfinished progress would be lost', () => 
   state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: 2 });
   assert.equal(hasProgressToLose(state), true, 'an entry is progress');
   assert.equal(hasProgressToLose({ ...state, status: 'won' }), false, 'a finished puzzle has nothing to lose');
+});
+
+test('R7: Fill Unit Notes is offered only when it would add notes', () => {
+  let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
+  const row0 = { type: 'row', index: 0 };
+  assert.equal(unitHasCellsWithoutNotes(state, row0), true);
+  state = applyMove(state, { type: 'FILL_UNIT_NOTES', unitType: 'row', unitIndex: 0 });
+  assert.equal(unitHasCellsWithoutNotes(state, row0), false, 'nothing left to fill in that row');
 });

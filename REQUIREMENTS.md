@@ -116,9 +116,11 @@ Tests:
 ### R7. Easy to read and safe to tap
 
 Nothing sits under the notch, the home bar or the iPad window buttons.
-Buttons that end a game (New, Reset) ask before discarding unfinished
-progress, and don't ask when there is nothing to lose, such as a finished
-puzzle. Every
+The game interrupts, warns or advises only when it applies right now: New
+and Reset ask before discarding unfinished progress and never when there is
+nothing to lose (a fresh board or a finished puzzle), an open hint closes as
+soon as the board or notes change, and an offered action (such as Fill Unit
+Notes) shows only when it would change something. Every
 button is at least 44 points tall, pinch-to-zoom works, and pausing hides the
 board. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
@@ -127,6 +129,9 @@ Tests:
 - R7: Layout honours every safe-area inset and keeps clear of window controls (code check)
 - R7: New and Reset ask before discarding progress (code check)
 - R7: New and Reset ask only when unfinished progress would be lost
+- R7: Fill Unit Notes is offered only when it would add notes
+- R7: Every board change closes a hint that no longer applies (code check)
+- R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)

@@ -14,7 +14,8 @@ import {
   redoMove,
   serializeState,
   hydrateState,
-  hasProgressToLose
+  hasProgressToLose,
+  unitHasCellsWithoutNotes
 } from './state.js';
 
 const STORAGE_KEY = 'sudoku_studio_active_v1';
@@ -182,7 +183,9 @@ function renderHintDrawer() {
   el('applyHintBtn').classList.toggle('hidden', hintTier < 3);
   el('applyHintBtn').textContent = activeHint.tiers.tier4Label;
 
-  const showFillNotes = hintTier >= 2 && activeHint.requiresNotes && activeHint.targetUnit;
+  // R7: offer Fill Unit Notes only when it would add notes somewhere.
+  const showFillNotes = hintTier >= 2 && activeHint.requiresNotes && activeHint.targetUnit &&
+    unitHasCellsWithoutNotes(state, activeHint.targetUnit);
   el('fillNotesBtn').classList.toggle('hidden', !showFillNotes);
 }
 
@@ -204,6 +207,20 @@ function render() {
   renderGrid();
   renderNumberPad();
   renderHintDrawer();
+}
+
+// R7: every change to the board or notes goes through here. An open hint
+// describes the board as it was, so any change closes it (unless the hint
+// itself asked for the change), and nothing stale stays on screen.
+function commit(nextState, { keepHint = false } = {}) {
+  const changed = nextState !== state;
+  state = nextState;
+  if (changed && !keepHint) {
+    activeHint = null;
+    hintTier = 1;
+  }
+  scheduleSave();
+  render();
 }
 
 function handleCellTap(index) {
@@ -234,10 +251,7 @@ function applyDigitToCell(index, digit) {
   const action = notesMode
     ? { type: 'TOGGLE_NOTE', index, digit }
     : { type: 'SET_DIGIT', index, digit };
-  state = applyMove(state, action);
-  activeHint = null;
-  scheduleSave();
-  render();
+  commit(applyMove(state, action));
 }
 
 function openConfirm(title, message, onConfirm) {
@@ -286,24 +300,15 @@ function bindEvents() {
   });
 
   el('undoBtn').addEventListener('click', () => {
-    state = undoMove(state);
-    activeHint = null;
-    scheduleSave();
-    render();
+    commit(undoMove(state));
   });
 
   el('redoBtn').addEventListener('click', () => {
-    state = redoMove(state);
-    activeHint = null;
-    scheduleSave();
-    render();
+    commit(redoMove(state));
   });
 
   el('eraseBtn').addEventListener('click', () => {
-    state = applyMove(state, { type: 'ERASE', index: selectedCell });
-    activeHint = null;
-    scheduleSave();
-    render();
+    commit(applyMove(state, { type: 'ERASE', index: selectedCell }));
   });
 
   el('notesBtn').addEventListener('click', () => {
@@ -327,36 +332,27 @@ function bindEvents() {
   });
   el('autoNotesBtn').addEventListener('click', () => {
     if (state.status !== 'playing') return;
-    state = applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' });
-    scheduleSave();
-    render();
+    commit(applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' }));
   });
 
   el('clearNotesBtn').addEventListener('click', () => {
     if (state.status !== 'playing') return;
-    state = applyMove(state, { type: 'CLEAR_ALL_NOTES' });
-    scheduleSave();
-    render();
+    commit(applyMove(state, { type: 'CLEAR_ALL_NOTES' }));
   });
 
   el('fillNotesBtn').addEventListener('click', () => {
     if (!activeHint || !activeHint.targetUnit) return;
-    state = applyMove(state, {
+    // The hint asked for these notes, so it stays open.
+    commit(applyMove(state, {
       type: 'FILL_UNIT_NOTES',
       unitType: activeHint.targetUnit.type,
       unitIndex: activeHint.targetUnit.index
-    });
-    scheduleSave();
-    render();
+    }), { keepHint: true });
   });
 
   el('applyHintBtn').addEventListener('click', () => {
     if (!activeHint) return;
-    state = applyMove(state, { type: 'APPLY_HINT', hint: activeHint });
-    activeHint = null;
-    hintTier = 1;
-    scheduleSave();
-    render();
+    commit(applyMove(state, { type: 'APPLY_HINT', hint: activeHint }));
   });
 
   el('closeHintBtn').addEventListener('click', () => {
@@ -386,17 +382,13 @@ function bindEvents() {
     if (e.key >= '1' && e.key <= '9') {
       handleDigitInput(Number(e.key));
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
-      state = applyMove(state, { type: 'ERASE', index: selectedCell });
-      scheduleSave();
-      render();
+      commit(applyMove(state, { type: 'ERASE', index: selectedCell }));
     } else if (e.key === 'n' || e.key === 'N') {
       notesMode = !notesMode;
       render();
     } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault();
-      state = e.shiftKey ? redoMove(state) : undoMove(state);
-      scheduleSave();
-      render();
+      commit(e.shiftKey ? redoMove(state) : undoMove(state));
     } else if (e.key === 'ArrowUp' && selectedCell >= 9) {
       selectedCell -= 9;
       render();

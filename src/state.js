@@ -224,6 +224,21 @@ export function hasProgressToLose(state) {
     state.pencilMarks.some((notes) => notes.length > 0);
 }
 
+/**
+ * R7: true when Fill Unit Notes would add notes to at least one empty cell of
+ * the unit, so the button is offered only when it would do something.
+ */
+export function unitHasCellsWithoutNotes(state, unit) {
+  const board = getEffectiveBoard(state);
+  for (let i = 0; i < 81; i++) {
+    const inUnit = (unit.type === 'box' && getBox(i) === unit.index) ||
+      (unit.type === 'row' && getRow(i) === unit.index) ||
+      (unit.type === 'col' && getCol(i) === unit.index);
+    if (inUnit && board[i] === 0 && state.pencilMarks[i].length === 0) return true;
+  }
+  return false;
+}
+
 export function serializeState(state) {
   return JSON.stringify(state);
 }
