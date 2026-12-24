@@ -41,33 +41,4 @@ test('REQ-NOTES-02 & REQ-NOTES-03: Clear all notes empties pencil marks and is f
   state = undoMove(state);
   assert.deepEqual(state.pencilMarks[3], [1, 2, 3, 4, 6, 7, 9], 'Undo must restore cleared notes');
 });
-
-test('REQ-HINT-07: Hint engine detects Naked Pair and eliminates candidates from unit peers', () => {
-  // Construct a board state where Row 0 has Naked Pair {1, 2} in cells 0 and 1,
-  // and cell 2 has candidates {1, 2, 9}
-  const customGivens = [
-    0,0,0, 3,4,5, 6,7,8,
-    4,5,6, 0,0,0, 0,0,0,
-    7,8,9, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0,
-    0,0,0, 0,0,0, 0,0,0
-  ];
-  const dummySolution = Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
-  dummySolution[0] = 1;
-  dummySolution[1] = 2;
-  dummySolution[2] = 9;
-
-  const state = createInitialGameState({
-    puzzleId: 'np1',
-    givens: customGivens,
-    solution: dummySolution
-  });
-
-  const hint = getNextHumanHint(state);
-  assert.ok(hint !== null, 'Hint engine must return a valid deduction');
-  assert.equal(hint.action.type, 'ELIMINATE_NOTES');
-});
+// The Naked Pair test lives in advanced_hints.test.js, on a real board (see the fixture rule there).

@@ -101,7 +101,7 @@ html, body {
   gap: 6px;
 }
 
-select, button {
+select, button, a.btn-subtle {
   font: inherit;
   min-height: 44px;
   border-radius: 8px;
@@ -112,9 +112,15 @@ select, button {
   cursor: pointer;
 }
 
-button:focus-visible, select:focus-visible, .cell:focus-visible {
+button:focus-visible, select:focus-visible, a.btn-subtle:focus-visible, .cell:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -2px;
+}
+
+a.btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 .metric {

@@ -194,7 +194,86 @@ function generateSolvedGrid() {
 
 const TARGET_CLUES = { easy: 38, medium: 30, hard: 25, expert: 22 };
 
-export function generatePuzzle(difficulty = 'medium') {
+// Each level is defined by the hardest solving step a puzzle needs (REQ-MATH-09).
+export const TECHNIQUE_LEVEL = Object.freeze({
+  FULL_HOUSE: 1,
+  CROSS_HATCHING_BOX: 1,
+  HIDDEN_SINGLE_LINE: 1,
+  NAKED_SINGLE: 2,
+  NAKED_SINGLE_NOTES: 3,
+  HIDDEN_SINGLE_NOTES: 3,
+  POINTING_PAIR: 3,
+  BOX_LINE_REDUCTION: 3,
+  NAKED_PAIR: 3,
+  HIDDEN_PAIR: 3,
+  X_WING: 4
+});
+export const DIFFICULTY_LEVEL = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
+const GENERATION_BUDGET_MS = 1500;
+
+/**
+ * Solves the puzzle with the hint engine alone, starting with no notes.
+ * Returns the hardest level used, or Infinity if a step outside the engine's
+ * techniques is needed (the puzzle is not solvable by its logic).
+ */
+export function ratePuzzle(givens, solution) {
+  const state = {
+    givens: [...givens],
+    solution: [...solution],
+    userEntries: Array(81).fill(0),
+    pencilMarks: Array.from({ length: 81 }, () => [])
+  };
+  let hardest = 0;
+  for (let step = 0; step < 2000; step++) {
+    const hint = getNextHumanHint(state);
+    if (!hint) return hardest;
+    const level = TECHNIQUE_LEVEL[hint.technique];
+    if (level === undefined) return Infinity;
+    hardest = Math.max(hardest, level);
+    const board = getEffectiveBoard(state);
+    if (hint.action.type === 'PLACE_DIGIT') {
+      const { index, digit } = hint.action.changes[0];
+      state.userEntries[index] = digit;
+      state.pencilMarks[index] = [];
+      for (const peer of getPeers(index)) {
+        state.pencilMarks[peer] = state.pencilMarks[peer].filter((d) => d !== digit);
+      }
+    } else if (hint.action.type === 'ELIMINATE_NOTES') {
+      const base = computeValidCandidates(board);
+      for (const { index, digit } of hint.action.changes) {
+        const current = state.pencilMarks[index].length > 0 ? state.pencilMarks[index] : base[index];
+        state.pencilMarks[index] = current.filter((d) => d !== digit);
+      }
+    } else {
+      return Infinity;
+    }
+  }
+  return Infinity;
+}
+
+/**
+ * Generates a unique puzzle that the hint engine can solve and whose hardest
+ * step matches the difficulty. Tries until the time budget runs out, then
+ * returns the closest solvable puzzle found (never a harder one).
+ */
+export function generatePuzzle(difficulty = 'medium', budgetMs = GENERATION_BUDGET_MS) {
+  const targetLevel = DIFFICULTY_LEVEL[difficulty] ?? 2;
+  const start = Date.now();
+  let best = null;
+  do {
+    const candidate = generateCandidatePuzzle(difficulty, targetLevel);
+    const level = ratePuzzle(candidate.givens, candidate.solution);
+    if (level === targetLevel) return { ...candidate, level, clues: candidate.givens.filter((d) => d !== 0).length };
+    const clues = candidate.givens.filter((d) => d !== 0).length;
+    // Closest level wins; at the same level, fewer clues is harder.
+    if (level < targetLevel && (!best || level > best.level || (level === best.level && clues < best.clues))) {
+      best = { ...candidate, level, clues };
+    }
+  } while (Date.now() - start < budgetMs || !best);
+  return best;
+}
+
+function generateCandidatePuzzle(difficulty, targetLevel) {
   const target = Math.max(17, TARGET_CLUES[difficulty] ?? 30);
   const solution = generateSolvedGrid();
   const givens = [...solution];
@@ -214,7 +293,7 @@ export function generatePuzzle(difficulty = 'medium') {
     }
 
     const { count } = countSolutions(givens, 2);
-    if (count !== 1) {
+    if (count !== 1 || ratePuzzle(givens, solution) > targetLevel) {
       givens[idx] = backup;
     } else {
       remainingClues--;
@@ -243,6 +322,18 @@ export function computeValidCandidates(board) {
       if (board[peer] !== 0) blocked.add(board[peer]);
     }
     return DIGITS.filter((d) => !blocked.has(d));
+  });
+}
+
+/**
+ * The candidates the player is working with: board candidates, narrowed by the
+ * cell's notes when it has any. A cell with no notes counts as un-pruned.
+ */
+export function getWorkingCandidates(state, board = getEffectiveBoard(state)) {
+  const base = computeValidCandidates(board);
+  return base.map((cands, i) => {
+    const notes = state.pencilMarks ? state.pencilMarks[i] : [];
+    return notes && notes.length > 0 ? cands.filter((d) => notes.includes(d)) : cands;
   });
 }
 
@@ -282,7 +373,41 @@ export function getNextHumanHint(state) {
 
   if (isBoardComplete(board)) return null;
 
-  const candidates = computeValidCandidates(board);
+  // Visual techniques (Full House, cross-hatching, singles) read only the digits on the board.
+  let candidates = computeValidCandidates(board);
+
+  // Note-based techniques read the same notes the player sees (REQ-HINT-09).
+  // Every deduction below is sound as long as each cell's notes still contain
+  // its answer, so that is checked first.
+  const working = getWorkingCandidates(state, board);
+  const badNotes = [];
+  for (let i = 0; i < 81; i++) {
+    if (board[i] === 0 && !working[i].includes(state.solution[i])) badNotes.push(i);
+  }
+  if (badNotes.length > 0) {
+    const first = badNotes[0];
+    const digit = state.solution[first];
+    return createHintPayload({
+      technique: 'NOTE_ERROR',
+      category: 'error',
+      requiresNotes: true,
+      targetDigit: digit,
+      targetUnit: { type: 'box', index: getBox(first) },
+      targetCells: badNotes,
+      action: {
+        type: 'RESTORE_NOTES',
+        changes: badNotes.map((index) => ({ index, digit: state.solution[index] }))
+      },
+      tiers: {
+        tier1: badNotes.length === 1
+          ? 'One of your notes removes a number that cell still needs.'
+          : badNotes.length + ' cells have notes that remove a number they still need.',
+        tier2: 'Check the notes in Box ' + (getBox(first) + 1) + ' (Row ' + (getRow(first) + 1) + ').',
+        tier3: 'The notes in ' + formatCoord(first) + ' leave out a number that can still go there.',
+        tier4Label: badNotes.length === 1 ? 'Fix the Note' : 'Fix the Notes'
+      }
+    });
+  }
 
   const verifyPlacement = (index, digit, technique) => {
     assertInvariant(
@@ -404,6 +529,63 @@ export function getNextHumanHint(state) {
           tier4Label: 'Place ' + digit + ' in ' + formatCoord(i)
         }
       });
+    }
+  }
+
+  // From here on, deductions use the player's notes.
+  candidates = working;
+
+  for (let i = 0; i < 81; i++) {
+    if (board[i] === 0 && candidates[i].length === 1) {
+      const digit = candidates[i][0];
+      verifyPlacement(i, digit, 'NAKED_SINGLE_NOTES');
+      return createHintPayload({
+        technique: 'NAKED_SINGLE_NOTES',
+        category: 'notes',
+        requiresNotes: true,
+        targetDigit: digit,
+        targetUnit: { type: 'box', index: getBox(i) },
+        targetCells: [i],
+        action: { type: 'PLACE_DIGIT', changes: [{ index: i, digit }] },
+        tiers: {
+          tier1: 'Look at your notes for a cell with only one number left.',
+          tier2: 'Check the notes in Box ' + (getBox(i) + 1) + ' (Row ' + (getRow(i) + 1) + ').',
+          tier3: 'After the notes you have removed, ' + formatCoord(i) + ' can only be ' + digit + '.',
+          tier4Label: 'Place ' + digit + ' in ' + formatCoord(i)
+        }
+      });
+    }
+  }
+
+  for (const [unitType, unitList] of [
+    ['box', UNITS.boxes],
+    ['row', UNITS.rows],
+    ['col', UNITS.cols]
+  ]) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      for (const digit of DIGITS) {
+        const spots = unitList[uIdx].filter((i) => board[i] === 0 && candidates[i].includes(digit));
+        if (spots.length === 1) {
+          const targetIdx = spots[0];
+          verifyPlacement(targetIdx, digit, 'HIDDEN_SINGLE_NOTES');
+          const unitLabel = (unitType === 'box' ? 'Box ' : unitType === 'row' ? 'Row ' : 'Column ') + (uIdx + 1);
+          return createHintPayload({
+            technique: 'HIDDEN_SINGLE_NOTES',
+            category: 'notes',
+            requiresNotes: true,
+            targetDigit: digit,
+            targetUnit: { type: unitType, index: uIdx },
+            targetCells: [targetIdx],
+            action: { type: 'PLACE_DIGIT', changes: [{ index: targetIdx, digit }] },
+            tiers: {
+              tier1: 'Look at your notes for a ' + digit + ' that has only one place left in a box, row, or column.',
+              tier2: 'Look at the notes for ' + digit + ' in ' + unitLabel + '.',
+              tier3: 'After the notes you have removed, ' + formatCoord(targetIdx) + ' is the only place left for ' + digit + ' in ' + unitLabel + '.',
+              tier4Label: 'Place ' + digit + ' in ' + formatCoord(targetIdx)
+            }
+          });
+        }
+      }
     }
   }
 
@@ -655,19 +837,19 @@ export function getNextHumanHint(state) {
 
   const nextEmpty = board.findIndex((v) => v === 0);
   const digit = state.solution[nextEmpty];
-  verifyPlacement(nextEmpty, digit, 'ADVANCED_DEDUCTION');
+  verifyPlacement(nextEmpty, digit, 'REVEAL_ANSWER');
   return createHintPayload({
-    technique: 'ADVANCED_DEDUCTION',
+    technique: 'REVEAL_ANSWER',
     category: 'advanced',
-    requiresNotes: true,
+    requiresNotes: false,
     targetDigit: digit,
     targetUnit: { type: 'box', index: getBox(nextEmpty) },
     targetCells: [nextEmpty],
     action: { type: 'PLACE_DIGIT', changes: [{ index: nextEmpty, digit }] },
     tiers: {
-      tier1: 'All basic and intermediate patterns are exhausted. Fill in pencil marks to look for advanced chains or wings.',
-      tier2: 'Focus your candidate elimination around Box ' + (getBox(nextEmpty) + 1) + ' and Row ' + (getRow(nextEmpty) + 1) + '.',
-      tier3: 'Through candidate chaining across intersecting units, ' + formatCoord(nextEmpty) + ' resolves to ' + digit + '.',
+      tier1: 'None of the solving steps this hint system knows applies here.',
+      tier2: 'The next hint reveals one answer in Box ' + (getBox(nextEmpty) + 1) + '.',
+      tier3: 'This is the answer from the solution, not a step you could see: ' + formatCoord(nextEmpty) + ' is ' + digit + '.',
       tier4Label: 'Place ' + digit + ' in ' + formatCoord(nextEmpty)
     }
   });
