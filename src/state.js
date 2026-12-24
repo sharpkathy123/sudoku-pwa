@@ -212,6 +212,33 @@ export function redoMove(state, now = Date.now()) {
   return next;
 }
 
+/**
+ * R7: true only when starting over would throw away something the player did:
+ * a game that isn't finished and has entries, notes or moves. New and Reset
+ * ask first only in that case.
+ */
+export function hasProgressToLose(state) {
+  if (!state || state.status === 'won' || state.status === 'failed') return false;
+  return state.history.length > 0 ||
+    state.userEntries.some((d) => d !== 0) ||
+    state.pencilMarks.some((notes) => notes.length > 0);
+}
+
+/**
+ * R7: true when Fill Unit Notes would add notes to at least one empty cell of
+ * the unit, so the button is offered only when it would do something.
+ */
+export function unitHasCellsWithoutNotes(state, unit) {
+  const board = getEffectiveBoard(state);
+  for (let i = 0; i < 81; i++) {
+    const inUnit = (unit.type === 'box' && getBox(i) === unit.index) ||
+      (unit.type === 'row' && getRow(i) === unit.index) ||
+      (unit.type === 'col' && getCol(i) === unit.index);
+    if (inUnit && board[i] === 0 && state.pencilMarks[i].length === 0) return true;
+  }
+  return false;
+}
+
 export function serializeState(state) {
   return JSON.stringify(state);
 }

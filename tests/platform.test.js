@@ -58,9 +58,10 @@ test('R6: The app has real icon files for every platform (code check)', () => {
 
 test('R7: New and Reset ask before discarding progress (code check)', () => {
   const app = read('src/app.js');
+  assert.match(app, /if \(hasProgressToLose\(state\)\) openConfirm\(/);
   for (const id of ['newGameBtn', 'resetBtn']) {
     const handler = app.slice(app.indexOf("el('" + id + "')"), app.indexOf("el('" + id + "')") + 400);
-    assert.match(handler, /openConfirm\(/, id + ' must ask first');
+    assert.match(handler, /confirmIfProgress\(/, id + ' must ask first when there is progress to lose');
   }
 });
 
@@ -99,4 +100,14 @@ test('R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)', () 
       }
     }
   }
+});
+
+test('R7: Every board change closes a hint that no longer applies (code check)', () => {
+  // All changes go through commit(), which closes the open hint; no handler
+  // may change the board around it and leave a stale hint on screen.
+  const app = read('src/app.js');
+  assert.doesNotMatch(app, /state = (applyMove|undoMove|redoMove)\(/, 'board changes must go through commit()');
+  const commit = app.slice(app.indexOf('function commit('), app.indexOf('function handleCellTap('));
+  assert.match(commit, /activeHint = null/);
+  assert.match(app, /unitHasCellsWithoutNotes\(state, activeHint\.targetUnit\)/, 'Fill Unit Notes only when it adds notes');
 });
