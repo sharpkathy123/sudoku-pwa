@@ -5,9 +5,11 @@ and `tests/requirements.test.js` fails if a rule has no test, if a test names
 no rule, or if a listed test is missing. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
 
-Run the logic checks with `node --test tests/*.test.js`. Checks marked
-**(browser check)** open the game in a real browser at phone, iPad and desktop
-sizes; they run on GitHub (`.github/workflows/browser-tests.yml`). Both run on
+Run the logic checks with `node --test tests/*.test.js`. Checks that generate
+puzzles use a fixed seed, so every run plays the same games and any failure
+shows up again. Checks marked
+**(browser check)** open the game in two real browser engines, Chromium and
+WebKit (Safari's engine), at phone, iPad and desktop sizes; they run on GitHub (`.github/workflows/browser-tests.yml`). Both run on
 every push. Checks marked **(code check)** confirm a mechanism is in the code.
 
 ---
@@ -75,6 +77,7 @@ Tests:
 - R3: Finds a Hidden Pair when it is the first step available
 - R3: Finds an X-Wing from the notes the player has
 - R3: Every solving step works the same way whichever way the board is turned
+- R3: Hundreds of fixed games: no hint places a wrong number, removes an answer, stalls or reveals
 
 ### R4. Notes help and never fight the player
 
@@ -91,12 +94,14 @@ Tests:
 ### R5. Nothing is lost
 
 The game saves after every change and comes back as it was after a reload,
-including the timer and the full undo and redo history. Saved games carry a
+including the timer and the full undo and redo history. The timer counts
+only while the game is in view. Saved games carry a
 version number so a future update can't load them wrongly.
 
 Tests:
 - R5: A saved game comes back with its undo and redo history
 - R5: A saved game from another version is not loaded
+- R5: In a real browser, the timer counts only while the game is in view (browser check)
 
 ### R6. Always available, always current
 
@@ -121,8 +126,8 @@ and Reset ask before discarding unfinished progress and never when there is
 nothing to lose (a fresh board or a finished puzzle), an open hint closes as
 soon as the board or notes change, and an offered action (such as Fill Unit
 Notes) shows only when it would change something. Every
-button is at least 44 points tall, pinch-to-zoom works, and pausing hides the
-board. Light, Dark and High-Contrast themes keep text at a contrast of at
+button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
+the game, and pausing hides the board. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -132,6 +137,7 @@ Tests:
 - R7: Fill Unit Notes is offered only when it would add notes
 - R7: Every board change closes a hint that no longer applies (code check)
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
+- R7: In a real browser, the keyboard can play the game (browser check)
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)

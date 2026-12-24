@@ -3,6 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPERT_BANK } from '../src/expert-bank.js';
 import { countSolutions, ratePuzzle, reshufflePuzzle, DIFFICULTY_LEVEL, generatePuzzle } from '../src/engine.js';
+import { useSeed } from './seeded-random.js';
+
+useSeed(17); // same puzzles on every run
 
 test('R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it that way', () => {
   assert.ok(EXPERT_BANK.length >= 20, 'the bank needs enough puzzles to feel varied');
