@@ -1,0 +1,33 @@
+name: Browser checks
+# Opens the game in a real browser (Chromium) at phone, iPad and desktop sizes
+# and checks the screen and platform rules (REQUIREMENTS.md R6 and R7).
+# Playwright is installed on GitHub's test machine only; the game itself stays
+# free of add-ons.
+on: [push, pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: browser-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Serve the game
+        run: |
+          nohup python3 -m http.server 8080 > /tmp/server.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8080/ > /dev/null && exit 0; sleep 0.5; done
+          exit 1
+      - name: Run the browser checks
+        run: node --test tests/browser/*.browser.mjs
+        env:
+          GAME_URL: http://localhost:8080/

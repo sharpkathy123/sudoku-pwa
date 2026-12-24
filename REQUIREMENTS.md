@@ -5,11 +5,10 @@ and `tests/requirements.test.js` fails if a rule has no test, if a test names
 no rule, or if a listed test is missing. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
 
-Run every check with `node --test tests/*.test.js` (also runs on every push).
-
-Checks marked **(code check)** confirm the mechanism is in the code; they
-cannot see the game in a real browser. Everything else plays the real game
-logic.
+Run the logic checks with `node --test tests/*.test.js`. Checks marked
+**(browser check)** open the game in a real browser at phone, iPad and desktop
+sizes; they run on GitHub (`.github/workflows/browser-tests.yml`). Both run on
+every push. Checks marked **(code check)** confirm a mechanism is in the code.
 
 ---
 
@@ -19,8 +18,11 @@ A puzzle has exactly one solution, at least 17 clues and at least 8 different
 starting digits, and can be finished using only the steps the hint system
 knows. Its level is the hardest step it needs: Easy needs only scanning,
 Medium needs a Naked Single, Hard needs notes (pointing, claiming, pairs) and
-Expert needs an X-Wing. A puzzle is never harder than its level; when no
-X-Wing puzzle turns up in time, Expert gives the hardest Hard puzzle found.
+Expert needs an X-Wing. A puzzle is never harder than its level.
+Expert puzzles are found ahead of time (they take about 30 seconds each to
+find) and kept in a bank (`src/expert-bank.js`); each deal reshuffles one
+(digits swapped, rows, columns, bands and stacks reordered, maybe flipped),
+which keeps the steps it needs, so repeats are rare.
 
 Covers the 9 x 9 grid with rows, columns and boxes, each cell's 20 peers, and
 the exact-cover solver that proves uniqueness.
@@ -35,6 +37,7 @@ Tests:
 - R1: hard puzzles solve on hints alone, never harder than their level
 - R1: expert puzzles solve on hints alone, never harder than their level
 - R1: Requirements and tests stay in step (every rule tested, every test tied to a rule)
+- R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it that way
 
 ### R2. The game knows right from wrong
 
@@ -55,7 +58,8 @@ then Apply). Mistakes are pointed out before anything else, and so is a note
 that removes a cell's answer. Note-based steps read the player's own notes,
 every applied hint changes the board or the notes, and no hint ever removes an
 answer. When no known step applies, the hint says plainly that it reveals an
-answer. The R1 level tests also play every puzzle on hints alone and fail if
+answer. Every step works the same whichever way the board is turned (X-Wing
+in rows and in columns). The R1 level tests also play every puzzle on hints alone and fail if
 any hint changes nothing.
 
 Test boards must be real positions where the step under test is the first one
@@ -70,6 +74,7 @@ Tests:
 - R3: Finds a Naked Pair when it is the first step available
 - R3: Finds a Hidden Pair when it is the first step available
 - R3: Finds an X-Wing from the notes the player has
+- R3: Every solving step works the same way whichever way the board is turned
 
 ### R4. Notes help and never fight the player
 
@@ -105,6 +110,8 @@ Tests:
 - R6: The service worker always fetches fresh files online and caches every file the page loads (code check)
 - R6: The page shows when the loaded copy was published (code check)
 - R6: The app has real icon files for every platform (code check)
+- R6: In a real browser, the game loads with no errors and shows when it was updated (browser check)
+- R6: In a real browser, the game works offline after the first visit (browser check)
 
 ### R7. Easy to read and safe to tap
 
@@ -120,6 +127,9 @@ Tests:
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
+- R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
+- R7: In a real browser, pausing hides the numbers and New asks first (browser check)
+- R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
 ---
 
