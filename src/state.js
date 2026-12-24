@@ -212,6 +212,18 @@ export function redoMove(state, now = Date.now()) {
   return next;
 }
 
+/**
+ * R7: true only when starting over would throw away something the player did:
+ * a game that isn't finished and has entries, notes or moves. New and Reset
+ * ask first only in that case.
+ */
+export function hasProgressToLose(state) {
+  if (!state || state.status === 'won' || state.status === 'failed') return false;
+  return state.history.length > 0 ||
+    state.userEntries.some((d) => d !== 0) ||
+    state.pencilMarks.some((notes) => notes.length > 0);
+}
+
 export function serializeState(state) {
   return JSON.stringify(state);
 }

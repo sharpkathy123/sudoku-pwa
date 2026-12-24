@@ -58,9 +58,10 @@ test('R6: The app has real icon files for every platform (code check)', () => {
 
 test('R7: New and Reset ask before discarding progress (code check)', () => {
   const app = read('src/app.js');
+  assert.match(app, /if \(hasProgressToLose\(state\)\) openConfirm\(/);
   for (const id of ['newGameBtn', 'resetBtn']) {
     const handler = app.slice(app.indexOf("el('" + id + "')"), app.indexOf("el('" + id + "')") + 400);
-    assert.match(handler, /openConfirm\(/, id + ' must ask first');
+    assert.match(handler, /confirmIfProgress\(/, id + ' must ask first when there is progress to lose');
   }
 });
 

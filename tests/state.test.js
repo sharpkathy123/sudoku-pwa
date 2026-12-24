@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState, SCHEMA_VERSION } from '../src/schemas.js';
-import { applyMove, undoMove, redoMove, serializeState, hydrateState } from '../src/state.js';
+import { applyMove, undoMove, redoMove, serializeState, hydrateState, hasProgressToLose } from '../src/state.js';
 import { getPeers } from '../src/engine.js';
 
 const GIVENS = Array(81).fill(0);
@@ -64,4 +64,12 @@ test('R5: A saved game from another version is not loaded', () => {
   other.schemaVersion = SCHEMA_VERSION + 1;
   assert.equal(hydrateState(JSON.stringify(other)), null);
   assert.equal(hydrateState('not json'), null);
+});
+
+test('R7: New and Reset ask only when unfinished progress would be lost', () => {
+  let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
+  assert.equal(hasProgressToLose(state), false, 'a fresh game has nothing to lose');
+  state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: 2 });
+  assert.equal(hasProgressToLose(state), true, 'an entry is progress');
+  assert.equal(hasProgressToLose({ ...state, status: 'won' }), false, 'a finished puzzle has nothing to lose');
 });

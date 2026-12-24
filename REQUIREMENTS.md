@@ -116,7 +116,9 @@ Tests:
 ### R7. Easy to read and safe to tap
 
 Nothing sits under the notch, the home bar or the iPad window buttons.
-Buttons that end a game (New, Reset) ask before discarding progress. Every
+Buttons that end a game (New, Reset) ask before discarding unfinished
+progress, and don't ask when there is nothing to lose, such as a finished
+puzzle. Every
 button is at least 44 points tall, pinch-to-zoom works, and pausing hides the
 board. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
@@ -124,11 +126,12 @@ least 4.5 to 1.
 Tests:
 - R7: Layout honours every safe-area inset and keeps clear of window controls (code check)
 - R7: New and Reset ask before discarding progress (code check)
+- R7: New and Reset ask only when unfinished progress would be lost
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
 - R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
-- R7: In a real browser, pausing hides the numbers and New asks first (browser check)
+- R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
 ---

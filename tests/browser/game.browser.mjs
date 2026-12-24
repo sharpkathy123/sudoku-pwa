@@ -75,15 +75,21 @@ test('R7: In a real browser, the game fits phone, iPad and desktop screens witho
   }
 });
 
-test('R7: In a real browser, pausing hides the numbers and New asks first (browser check)', async () => {
+test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');
   const hidden = await page.evaluate(() =>
     [...document.querySelectorAll('#sudokuGrid > *')].every((cell) => getComputedStyle(cell).visibility === 'hidden'));
   assert.ok(hidden, 'numbers must be hidden while paused');
   await page.click('#resumeBtn');
+  // With nothing entered yet, New starts straight away.
   await page.click('#newGameBtn');
-  assert.ok(await page.isVisible('#confirmModal'), 'New must ask before discarding the game');
+  assert.ok(!(await page.isVisible('#confirmModal')), 'New must not ask when there is nothing to lose');
+  // After an entry, New asks first.
+  await page.click('#sudokuGrid > .cell:not(.is-given)');
+  await page.keyboard.press('1');
+  await page.click('#newGameBtn');
+  assert.ok(await page.isVisible('#confirmModal'), 'New must ask before discarding progress');
   await page.click('#confirmCancelBtn');
   await context.close();
 });

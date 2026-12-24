@@ -13,7 +13,8 @@ import {
   undoMove,
   redoMove,
   serializeState,
-  hydrateState
+  hydrateState,
+  hasProgressToLose
 } from './state.js';
 
 const STORAGE_KEY = 'sudoku_studio_active_v1';
@@ -260,14 +261,20 @@ function setPaused(paused) {
 }
 
 function bindEvents() {
+  // R7: ask before discarding only when there is unfinished progress to lose.
+  const confirmIfProgress = (title, message, action) => {
+    if (hasProgressToLose(state)) openConfirm(title, message, action);
+    else action();
+  };
+
   el('newGameBtn').addEventListener('click', () => {
-    openConfirm('Start New Game?', 'Your current board progress will be replaced.', () => {
+    confirmIfProgress('Start New Game?', 'Your current board progress will be replaced.', () => {
       startNewGame(el('difficultySelect').value);
     });
   });
 
   el('resetBtn').addEventListener('click', () => {
-    openConfirm('Reset Board?', 'All entries and notes on this puzzle will be cleared.', () => {
+    confirmIfProgress('Reset Board?', 'All entries and notes on this puzzle will be cleared.', () => {
       resetCurrentGame();
     });
   });
