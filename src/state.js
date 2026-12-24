@@ -103,12 +103,23 @@ export function applyMove(state, action, now = Date.now()) {
         }
       }
     } else if (hint.action.type === 'ELIMINATE_NOTES') {
+      // A cell with no notes counts as holding every board candidate, so the
+      // elimination always leaves a visible, lasting change (REQ-HINT-09).
+      const board = getEffectiveBoard(next);
+      const boardCandidates = computeValidCandidates(board);
       for (const { index, digit } of hint.action.changes) {
+        const current = next.pencilMarks[index].length > 0
+          ? next.pencilMarks[index]
+          : boardCandidates[index];
         recordCellChange(
           index,
           next.userEntries[index],
-          next.pencilMarks[index].filter((d) => d !== digit)
+          current.filter((d) => d !== digit)
         );
+      }
+    } else if (hint.action.type === 'RESTORE_NOTES') {
+      for (const { index, digit } of hint.action.changes) {
+        recordCellChange(index, next.userEntries[index], [...next.pencilMarks[index], digit]);
       }
     } else if (hint.action.type === 'CLEAR_ERROR') {
       for (const { index } of hint.action.changes) {

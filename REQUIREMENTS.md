@@ -21,7 +21,7 @@
 * **REQ-MATH-06 (Mutability Lock):** Initial clue cells ("givens") must be locked as read-only constants throughout gameplay.
 * **REQ-MATH-07 (Unique Solution / Well-Posedness):** Every generated or imported puzzle must have **exactly one** valid completion (verified via Exact Cover / Algorithm X). Grids with 0 solutions or >= 2 solutions are invalid.
 * **REQ-MATH-08 (Minimum Clue Threshold):** Initial puzzle states must contain at least 17 givens (18 if enforcing rotational symmetry) and include at least 8 of the 9 distinct digits.
-* **REQ-MATH-09 (Logical Solvability):** Generated puzzles must be solvable purely through deductive logic without requiring guessing or brute-force backtracking.
+* **REQ-MATH-09 (Logical Solvability):** Generated puzzles must be solvable purely through deductive logic without requiring guessing or brute-force backtracking. Enforced by solving every generated puzzle with the hint engine before it is shown. Difficulty is the hardest technique needed: Easy = scanning singles, Medium = Naked Single, Hard = note-based techniques (pairs, pointing, claiming), Expert = X-Wing. A puzzle is never rated above its level.
 
 ### 1.4 Win & Error Conditions
 * **REQ-MATH-10 (Peer Conflict Detection):** A rule violation occurs when a digit d entered into (r, c) already exists in any of (r, c)'s 20 peers.
@@ -102,3 +102,4 @@
 * **REQ-HINT-03 (Error Interception):** Before computing a forward logical step, check the grid for incorrect player entries. If errors exist, pause progression and guide the user to identify and clear the mistake first.
 * **REQ-HINT-04 (Respect Existing Notes & Localized Auto-Notes):** When a Tier 2/3 subset or fish pattern requires notes, offer a localized "Fill Unit Notes" action rather than auto-filling all 81 cells.
 * **REQ-HINT-05 (Non-Destructive UX & Telemetry):** Allow players to dismiss hints at any tier (1-3) to execute the move manually, and log hintCount and maxHintTierUsed per game.
+* **REQ-HINT-09 (Every Hint Moves Forward):** Note-based techniques must read the player's own pencil marks (a cell with no notes counts as holding every board candidate). Applying any hint must change the board or the notes, so pressing Hint never repeats the same step. Before any note-based deduction, notes that remove a cell's answer are flagged and restored. Enforced by tests that play whole puzzles on hints alone at every level.
