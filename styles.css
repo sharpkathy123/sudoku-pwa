@@ -82,7 +82,12 @@ html, body {
   height: 100dvh;
   max-width: 960px;
   margin: 0 auto;
-  padding: env(safe-area-inset-top, 8px) 12px env(safe-area-inset-bottom, 10px);
+  /* REQ-UI-15: never place controls under the notch, home bar, or window controls. */
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    max(10px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
   gap: 8px;
 }
 
@@ -419,4 +424,19 @@ a.btn-subtle {
 
 .hidden {
   display: none !important;
+}
+
+/* REQ-UI-15: installed app in a resizable iPad window. The window controls sit
+   in the top-left corner, so keep a strip clear above the header. */
+.is-windowed .app-shell {
+  padding-top: max(36px, env(safe-area-inset-top));
+}
+
+/* REQ-UI-14: when the loaded copy of the app was published. */
+.build-info {
+  margin: 0;
+  font-size: 11px;
+  text-align: center;
+  color: var(--text-muted, var(--text));
+  opacity: 0.75;
 }

@@ -34,10 +34,12 @@
 
 ### 2.1 Client-Side State Persistence & Caching
 * **REQ-ONLINE-01 (Local State Snapshot):** Serialize active game state (puzzleId, givens, solution, userEntries, pencilMarks, elapsedMs, mistakeCount, hintCount, lastModified) to localStorage or IndexedDB on every state mutation (debounced by <= 200ms).
+
 * **REQ-ONLINE-02 (Session Restoration):** On application load, detect any unfinished local game snapshot and automatically restore the board state.
 * **REQ-ONLINE-03 (Persistent Command History):** Maintain and cache a linear Undo/Redo action stack recording cell coordinates, previous state, and new state so history survives page refreshes.
 * **REQ-ONLINE-04 (Offline PWA Caching):** Cache all application assets via a Network-First Service Worker so the app installs on iPhone/iPad Home Screens and runs instantaneously offline.
 * **REQ-ONLINE-05 (Schema Versioning):** Tag all cached state payloads with a schemaVersion attribute to safely migrate or invalidate stale local data after app deployments.
+* **REQ-ONLINE-12 (Always the Latest Version Online):** When online, every load must show the latest published version, with no manual cache version to bump. The service worker fetches network-first with the browser's HTTP cache bypassed (`cache: 'no-store'`), stores only successful responses, falls back to the cache only when offline, and the page reloads once when a new version takes over.
 
 ### 2.2 Cloud Synchronization & Multiplayer Features (Future Phase)
 * **REQ-ONLINE-06 (Guest-to-Account Migration):** Assign anonymous players a local guestId and merge local active games and stats upon login using lastModified conflict resolution.
@@ -69,6 +71,8 @@
 * **REQ-UI-11 (Remaining Digit Feedback):** Display remaining unplaced counts on number-pad buttons (1-9) and visually dim completed digits once all 9 valid instances are placed.
 * **REQ-UI-12 (Cross-Device Parity & Touch Targets):** Support full keyboard navigation (arrows, 1-9, Backspace, N for notes, Ctrl/Cmd+Z) and enforce >= 44 x 44px touch targets on mobile.
 * **REQ-UI-13 (Accessibility & Themes):** Provide Light, Dark, and High-Contrast themes meeting WCAG AA (>= 4.5:1 contrast), color-blind-safe error indicators, and ARIA grid semantics.
+* **REQ-UI-14 (Visible Version Stamp):** The app shows when the loaded copy was published ("App updated …", from the page's own publish time), so the player can tell whether they have the latest version.
+* **REQ-UI-15 (Nothing Under System Controls):** No control may sit under the notch, home bar, or window controls. The layout honours all four safe-area insets, and when the installed app runs in a resizable window (iPad Split View, Slide Over, Stage Manager) it keeps a clear strip at the top for the window controls.
 
 ### 3.4 Automated Candidate (Pencil-Mark) Management
 * **REQ-NOTES-01 (Auto-Fill Notes):** Allow the player to automatically populate valid candidates (all digits 1..9 not already visible in a cell's 20 peers) for a single cell, an active unit (row, column, or box), or the entire board, skipping populated cells.

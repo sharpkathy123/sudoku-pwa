@@ -434,9 +434,54 @@ function init() {
     startNewGame('medium');
   }
 
+  showBuildStamp();
+  watchWindowedMode();
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    // When a new version's service worker takes over, reload once so the page
+    // shows the new version straight away (REQ-ONLINE-12).
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      // An installed app can stay open for days; check for a new version
+      // whenever it comes back to the front.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   }
+}
+
+// REQ-UI-14: show when the loaded copy of the app was published, so the
+// player can tell whether they have the latest version.
+function showBuildStamp() {
+  const stamp = el('buildInfo');
+  const published = new Date(document.lastModified);
+  if (!stamp || Number.isNaN(published.getTime())) return;
+  stamp.textContent = 'App updated ' + published.toLocaleString(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit'
+  });
+}
+
+// REQ-UI-15: when the installed app runs in a resizable window (iPad Split
+// View, Slide Over, Stage Manager), the system draws its window controls over
+// the top-left corner. Keep a clear strip at the top so nothing sits under them.
+function watchWindowedMode() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const update = () => {
+    // Full screen means the app is as wide as the screen in either orientation.
+    const w = window.innerWidth;
+    const fullWidth = Math.abs(w - window.screen.width) <= 2 || Math.abs(w - window.screen.height) <= 2;
+    const windowed = standalone && !fullWidth;
+    document.documentElement.classList.toggle('is-windowed', windowed);
+  };
+  update();
+  window.addEventListener('resize', update);
 }
 
 init();
