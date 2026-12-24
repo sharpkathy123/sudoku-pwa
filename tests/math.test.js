@@ -11,6 +11,9 @@ import {
   isBoardComplete,
   generatePuzzle
 } from '../src/engine.js';
+import { useSeed } from './seeded-random.js';
+
+useSeed(13); // same puzzles on every run
 
 // Sample known valid puzzle (24 givens, unique solution)
 const SAMPLE_GIVENS = [

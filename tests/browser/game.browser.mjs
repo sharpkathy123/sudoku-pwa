@@ -1,10 +1,12 @@
 // tests/browser/game.browser.mjs
-// Real-browser checks for the screen and platform rules (R6, R7). They run on
-// GitHub (.github/workflows/browser-tests.yml) against the game served locally:
+// Real-browser checks for the screen and platform rules (R5, R6, R7). Every
+// check runs in Chromium (Chrome, Edge, Android) and WebKit (the engine of
+// Safari on iPhone, iPad and Mac). They run on GitHub
+// (.github/workflows/browser-tests.yml) against the game served locally:
 //   GAME_URL=http://localhost:8080/ node --test tests/browser/*.browser.mjs
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 
 const GAME_URL = process.env.GAME_URL || 'http://localhost:8080/';
 const SIZES = {
@@ -13,12 +15,33 @@ const SIZES = {
   desktop: { viewport: { width: 1280, height: 800 } }
 };
 
-let browser;
-before(async () => { browser = await chromium.launch(); });
-after(async () => { await browser?.close(); });
+const ENGINES = { Chromium: chromium, WebKit: webkit };
+const browsers = {};
+let browser; // the engine the current loop step is using
+before(async () => {
+  for (const [name, engine] of Object.entries(ENGINES)) browsers[name] = await engine.launch();
+});
+after(async () => {
+  for (const b of Object.values(browsers)) await b.close();
+});
+
+// Runs a check once in each engine, naming the engine if it fails.
+async function inEveryEngine(check) {
+  for (const [name, b] of Object.entries(browsers)) {
+    browser = b;
+    try {
+      await check(name);
+    } catch (e) {
+      e.message = name + ': ' + e.message;
+      throw e;
+    }
+  }
+}
 
 async function openGame(options = {}) {
-  const context = await browser.newContext(options);
+  // WebKit has no isMobile emulation; the viewport and touch settings still apply.
+  const { isMobile, ...rest } = options;
+  const context = await browser.newContext(browser === browsers.WebKit ? rest : options);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -28,14 +51,14 @@ async function openGame(options = {}) {
   return { context, page, errors };
 }
 
-test('R6: In a real browser, the game loads with no errors and shows when it was updated (browser check)', async () => {
+test('R6: In a real browser, the game loads with no errors and shows when it was updated (browser check)', async () => inEveryEngine(async () => {
   const { context, page, errors } = await openGame();
   await page.waitForFunction(() => document.getElementById('buildInfo').textContent.startsWith('App updated'));
   assert.deepEqual(errors, []);
   await context.close();
-});
+}));
 
-test('R6: In a real browser, the game works offline after the first visit (browser check)', async () => {
+test('R6: In a real browser, the game works offline after the first visit (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame();
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15000 });
@@ -43,9 +66,9 @@ test('R6: In a real browser, the game works offline after the first visit (brows
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('#sudokuGrid > *').length === 81);
   await context.close();
-});
+}));
 
-test('R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)', async () => {
+test('R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
   for (const [name, options] of Object.entries(SIZES)) {
     const { context, page } = await openGame(options);
     const report = await page.evaluate(() => {
@@ -73,9 +96,9 @@ test('R7: In a real browser, the game fits phone, iPad and desktop screens witho
     assert.deepEqual(report.overlaps, [], name + ': buttons overlap');
     await context.close();
   }
-});
+}));
 
-test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => {
+test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');
   const hidden = await page.evaluate(() =>
@@ -92,9 +115,9 @@ test('R7: In a real browser, pausing hides the numbers and New asks first only w
   assert.ok(await page.isVisible('#confirmModal'), 'New must ask before discarding progress');
   await page.click('#confirmCancelBtn');
   await context.close();
-});
+}));
 
-test('R7: In a real browser, an iPad window keeps the top strip clear (browser check)', async () => {
+test('R7: In a real browser, an iPad window keeps the top strip clear (browser check)', async () => inEveryEngine(async () => {
   // An installed app in a window narrower than the screen (iPad Stage Manager).
   const context = await browser.newContext({
     viewport: { width: 700, height: 900 }, screen: { width: 820, height: 1180 }, hasTouch: true
@@ -106,13 +129,52 @@ test('R7: In a real browser, an iPad window keeps the top strip clear (browser c
   const headerTop = await page.evaluate(() => document.querySelector('.top-bar').getBoundingClientRect().top);
   assert.ok(headerTop >= 48, 'header starts ' + headerTop + 'px down, inside the window strip');
   await context.close();
-});
+}));
 
-test('R7: In a real browser, a hint closes as soon as the board or notes change (browser check)', async () => {
+test('R7: In a real browser, a hint closes as soon as the board or notes change (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#hintBtn');
   assert.ok(await page.isVisible('#hintCard'), 'the hint opens');
   await page.click('#autoNotesBtn');
   assert.ok(!(await page.isVisible('#hintCard')), 'the hint must close once the notes change');
   await context.close();
-});
+}));
+
+test('R5: In a real browser, the timer counts only while the game is in view (browser check)', async () => inEveryEngine(async () => {
+  const { context, page } = await openGame(SIZES.desktop);
+  await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '00:00', null, { timeout: 5000 });
+  // Switching away (another tab or app) pauses the game and the timer.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.ok(await page.isVisible('#pauseOverlay'), 'switching away must pause the game');
+  const pausedAt = await page.textContent('#timerDisplay');
+  await page.waitForTimeout(1600);
+  assert.equal(await page.textContent('#timerDisplay'), pausedAt, 'the timer must not count while away');
+  await context.close();
+}));
+
+test('R7: In a real browser, the keyboard can play the game (browser check)', async () => inEveryEngine(async () => {
+  const { context, page } = await openGame(SIZES.desktop);
+  const empty = await page.evaluate(() =>
+    [...document.querySelectorAll('#sudokuGrid > .cell')].findIndex((c) => !c.classList.contains('is-given')));
+  await page.click('#sudokuGrid > .cell:nth-child(' + (empty + 1) + ')');
+  const cell = () => page.locator('#sudokuGrid > .cell').nth(empty);
+  await page.keyboard.press('5');
+  assert.equal((await cell().textContent()).trim(), '5', 'a digit key places the number');
+  await page.keyboard.press('Backspace');
+  assert.equal((await cell().textContent()).trim(), '', 'Backspace erases it');
+  await page.keyboard.press('n');
+  assert.equal((await page.textContent('#notesBadge')).trim(), 'ON', 'N turns notes on');
+  await page.keyboard.press('3');
+  assert.match(await cell().getAttribute('aria-label'), /Notes 3/, 'a digit key adds a note');
+  await page.keyboard.press('Control+z');
+  assert.doesNotMatch(await cell().getAttribute('aria-label'), /Notes 3/, 'Ctrl+Z undoes it');
+  await page.keyboard.press('ArrowRight');
+  const selected = await page.evaluate(() =>
+    [...document.querySelectorAll('#sudokuGrid > .cell')].findIndex((c) => c.classList.contains('is-selected')));
+  assert.equal(selected, empty % 9 < 8 ? empty + 1 : empty, 'arrow keys move the selection');
+  await context.close();
+}));

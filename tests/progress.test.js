@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { createInitialGameState } from '../src/schemas.js';
 import { generatePuzzle, getNextHumanHint, ratePuzzle, DIFFICULTY_LEVEL } from '../src/engine.js';
 import { applyMove } from '../src/state.js';
+import { useSeed } from './seeded-random.js';
+
+useSeed(11); // same puzzles on every run
 
 // R3: every hint must leave the game in a new state, so pressing Hint
 // always moves forward. Checked by playing whole puzzles on hints alone.
@@ -41,7 +44,9 @@ test('R3: A note that removes a needed number is caught before any deduction', (
   const puzzle = generatePuzzle('hard', 300);
   let state = createInitialGameState({ puzzleId: 'p', givens: puzzle.givens, solution: puzzle.solution });
   state = applyMove(state, { type: 'AUTO_FILL_NOTES', scope: 'board' });
-  const cell = puzzle.givens.findIndex((d) => d === 0);
+  // A cell with at least two notes, so removing the answer leaves other notes
+  // (a cell with no notes at all counts as holding every candidate).
+  const cell = state.pencilMarks.findIndex((notes) => notes.length >= 2);
   state = applyMove(state, { type: 'TOGGLE_NOTE', index: cell, digit: puzzle.solution[cell] });
   const hint = getNextHumanHint(state);
   assert.equal(hint.technique, 'NOTE_ERROR');
