@@ -142,3 +142,16 @@ test('R3: Finds a Hidden Triple when it is the first step available', () => {
     'HIDDEN_TRIPLE'
   );
 });
+
+// Swordfish: the X-Wing idea across three rows or columns. Rated Expert, after
+// X-Wing. A real position from a generated Expert puzzle played on hints.
+test('R3: Finds a Swordfish when it is the first step available', () => {
+  assertFirstStepIs(
+    stateFrom(
+      'swordfish',
+      '603009000407180639089063072038904561000830947904050283800300000040008306392040000',
+      ',12,,247,27,,148,15,458,,25,,,,25,,,,15,,,45,,,14,,,27,,,,27,,,,,125,156,156,,,126,,,,,167,,67,,167,,,,,1567,156,,19,257,47,29,45,157,,15,257,19,,,29,,,,,567,,567,178,15,58'
+    ),
+    'SWORDFISH'
+  );
+});

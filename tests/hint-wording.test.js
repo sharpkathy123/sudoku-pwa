@@ -14,7 +14,7 @@ import { collectHints } from './hint-samples.js';
 // Words a beginner wouldn't know, or that the hints used to lean on.
 const JARGON = /\b(candidates?|cells?|units?|eliminat\w*|sole|digits?|peers?|R\d+C\d+|intersecting|confined|stalled|aligned)\b/i;
 // Technique names: only at the end of the last step, after the explanation.
-const NAMES = /Full House|cross-hatch|Hidden Single|Naked Single|Pointing|Claiming|Box-Line|Naked Pair|Hidden Pair|Naked Triple|Hidden Triple|X-Wing/i;
+const NAMES = /Full House|cross-hatch|Hidden Single|Naked Single|Pointing|Claiming|Box-Line|Naked Pair|Hidden Pair|Naked Triple|Hidden Triple|X-Wing|Swordfish/i;
 
 test('R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation', () => {
   const hints = collectHints();

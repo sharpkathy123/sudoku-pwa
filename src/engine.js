@@ -210,7 +210,8 @@ export const TECHNIQUE_LEVEL = Object.freeze({
   HIDDEN_PAIR: 3,
   NAKED_TRIPLE: 3,
   HIDDEN_TRIPLE: 3,
-  X_WING: 4
+  X_WING: 4,
+  SWORDFISH: 4
 });
 export const DIFFICULTY_LEVEL = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
 const GENERATION_BUDGET_MS = 1500;
@@ -415,6 +416,7 @@ export const TECHNIQUES = Object.freeze({
   NAKED_TRIPLE: { title: 'Three squares, three numbers', name: 'a Naked Triple' },
   HIDDEN_TRIPLE: { title: 'Three numbers, three squares', name: 'a Hidden Triple' },
   X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
+  SWORDFISH: { title: 'Numbers in three lines', name: 'a Swordfish' },
   REVEAL_ANSWER: { title: 'Revealed answer' }
 });
 
@@ -1035,6 +1037,57 @@ function findHint(state) {
               tier4Label: 'Remove ' + digit + ' from ' + o.Cross.toLowerCase() + 's ' + (x1 + 1) + ' and ' + (x2 + 1)
             }
           });
+        }
+      }
+    }
+  }
+
+  // Swordfish (R3): the X-Wing idea across three lines. In three rows (or
+  // columns), a digit fits only within the same three columns (or rows), so
+  // those three lines take that digit's three places there.
+  for (const o of orientations) {
+    for (const digit of DIGITS) {
+      const lines = [];
+      for (let l = 0; l < 9; l++) {
+        const at = o.lines[l].filter((i) => board[i] === 0 && candidates[i].includes(digit)).map(o.crossOf);
+        if (at.length >= 2 && at.length <= 3) lines.push({ l, at });
+      }
+      for (let a = 0; a < lines.length; a++) {
+        for (let b = a + 1; b < lines.length; b++) {
+          for (let c = b + 1; c < lines.length; c++) {
+            const trio = [lines[a], lines[b], lines[c]];
+            const xs = [...new Set(trio.flatMap((t) => t.at))].sort((x, y) => x - y);
+            if (xs.length !== 3) continue;
+            const ls = trio.map((t) => t.l);
+            const changes = [];
+            for (const x of xs) {
+              for (const idx of o.cross[x]) {
+                if (!ls.includes(o.lineOf(idx)) && board[idx] === 0 && candidates[idx].includes(digit)) {
+                  changes.push({ index: idx, digit });
+                }
+              }
+            }
+            if (changes.length === 0) continue;
+            const spots = ls.flatMap((l) => o.lines[l].filter((i) => xs.includes(o.crossOf(i)) && board[i] === 0 && candidates[i].includes(digit)));
+            const base = o.Base.toLowerCase();
+            const cross = o.Cross.toLowerCase();
+            const nums = (list) => list[0] + 1 + ', ' + (list[1] + 1) + ' and ' + (list[2] + 1);
+            return createHintPayload({
+              technique: 'SWORDFISH',
+              category: 'advanced',
+              requiresNotes: true,
+              targetDigit: digit,
+              targetUnit: { type: o.base, index: ls[0] },
+              targetCells: [...spots, ...changes.map((ch) => ch.index)],
+              action: { type: 'ELIMINATE_NOTES', changes },
+              tiers: {
+                tier1: 'Find three rows, or three columns, where a ' + digit + ' fits in only two or three places each, and all those places share the same three columns, or rows.',
+                tier2: 'Compare where a ' + digit + ' can go in ' + base + 's ' + nums(ls) + '.',
+                tier3: 'In ' + base + 's ' + nums(ls) + ', every place a ' + digit + ' can go is in ' + cross + 's ' + nums(xs) + '. Those three ' + base + 's need three ' + digit + 's, one in each of those ' + cross + 's. So no other square in those ' + cross + 's can be ' + digit + '. Remove ' + digit + ' from the rest of them.',
+                tier4Label: 'Remove ' + digit + ' from ' + cross + 's ' + nums(xs)
+              }
+            });
+          }
         }
       }
     }
