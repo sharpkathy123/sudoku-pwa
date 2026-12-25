@@ -402,8 +402,9 @@ a.btn-subtle {
 }
 
 .btn-icon {
-  min-height: 32px;
-  min-width: 32px;
+  /* At least 44 points, like every other button (R7). */
+  min-height: 44px;
+  min-width: 44px;
   padding: 0;
 }
 
