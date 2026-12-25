@@ -212,7 +212,8 @@ export const TECHNIQUE_LEVEL = Object.freeze({
   HIDDEN_TRIPLE: 3,
   X_WING: 4,
   Y_WING: 4,
-  SWORDFISH: 4
+  SWORDFISH: 4,
+  COLORING: 4
 });
 export const DIFFICULTY_LEVEL = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
 const GENERATION_BUDGET_MS = 1500;
@@ -419,6 +420,7 @@ export const TECHNIQUES = Object.freeze({
   X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
   Y_WING: { title: 'Three linked squares', name: 'a Y-Wing' },
   SWORDFISH: { title: 'Numbers in three lines', name: 'a Swordfish' },
+  COLORING: { title: 'Either-or chain', name: 'Coloring, or a simple color chain' },
   REVEAL_ANSWER: { title: 'Revealed answer' }
 });
 
@@ -1133,6 +1135,84 @@ function findHint(state) {
               }
             });
           }
+        }
+      }
+    }
+  }
+
+  // Coloring (R3): follow one number's either-or links. Where a number fits in
+  // exactly two squares of a row, column or box, one of them is that number and
+  // the other is not. Chained together, the squares take turns. A square that
+  // sees both turns can't be the number; two squares on the same turn that see
+  // each other mean that whole turn can't be the number.
+  {
+    const sees = (a, b) => a !== b && (getRow(a) === getRow(b) || getCol(a) === getCol(b) || getBox(a) === getBox(b));
+    const allUnits = [...UNITS.rows, ...UNITS.cols, ...UNITS.boxes];
+    for (const digit of DIGITS) {
+      const has = (i) => board[i] === 0 && candidates[i].includes(digit);
+      const links = new Map();
+      for (const unit of allUnits) {
+        const at = unit.filter(has);
+        if (at.length !== 2) continue;
+        for (const [p, q] of [[at[0], at[1]], [at[1], at[0]]]) {
+          if (!links.has(p)) links.set(p, new Set());
+          links.get(p).add(q);
+        }
+      }
+      const turn = new Map();
+      for (const start of [...links.keys()].sort((x, y) => x - y)) {
+        if (turn.has(start)) continue;
+        const chain = [start];
+        turn.set(start, 0);
+        for (let k = 0; k < chain.length; k++) {
+          for (const next of links.get(chain[k])) {
+            if (!turn.has(next)) { turn.set(next, 1 - turn.get(chain[k])); chain.push(next); }
+          }
+        }
+        if (chain.length < 3) continue;
+        const intro = 'Along that chain of pairs, the squares take turns: one is ' + digit + ', the next is not.';
+        // A square outside the chain that sees one square of each turn.
+        for (let i = 0; i < 81; i++) {
+          if (!has(i) || turn.has(i) && chain.includes(i)) continue;
+          const a = chain.find((c) => turn.get(c) === 0 && sees(i, c));
+          const b = chain.find((c) => turn.get(c) === 1 && sees(i, c));
+          if (a === undefined || b === undefined) continue;
+          return createHintPayload({
+            technique: 'COLORING',
+            category: 'advanced',
+            requiresNotes: true,
+            targetDigit: digit,
+            targetUnit: { type: 'box', index: getBox(start) },
+            targetCells: [a, b, i],
+            action: { type: 'ELIMINATE_NOTES', changes: [{ index: i, digit }] },
+            tiers: {
+              tier1: 'Find a number that fits in only two squares of several rows, columns or boxes. Follow those pairs: in each, one square is that number and the other is not.',
+              tier2: 'Follow the pairs of ' + digit + 's that link to the square at ' + formatCoord(start) + '.',
+              tier3: intro + ' The squares at ' + formatCoord(a) + ' and ' + formatCoord(b) + ' take opposite turns, so one of them is ' + digit + '. The square at ' + formatCoord(i) + ' shares a row, column or box with both, so it can\'t be ' + digit + '. Remove ' + digit + ' from it.',
+              tier4Label: 'Remove ' + digit + ' from that square'
+            }
+          });
+        }
+        // Two squares on the same turn that see each other: that turn is wrong.
+        for (const a of chain) {
+          const b = chain.find((c) => c !== a && turn.get(c) === turn.get(a) && sees(a, c));
+          if (b === undefined) continue;
+          const wrong = chain.filter((c) => turn.get(c) === turn.get(a));
+          return createHintPayload({
+            technique: 'COLORING',
+            category: 'advanced',
+            requiresNotes: true,
+            targetDigit: digit,
+            targetUnit: { type: 'box', index: getBox(start) },
+            targetCells: wrong,
+            action: { type: 'ELIMINATE_NOTES', changes: wrong.map((index) => ({ index, digit })) },
+            tiers: {
+              tier1: 'Find a number that fits in only two squares of several rows, columns or boxes. Follow those pairs: in each, one square is that number and the other is not.',
+              tier2: 'Follow the pairs of ' + digit + 's that link to the square at ' + formatCoord(start) + '.',
+              tier3: intro + ' The squares at ' + formatCoord(a) + ' and ' + formatCoord(b) + ' take the same turn but share a row, column or box, so they can\'t both be ' + digit + '. So no square on that turn is ' + digit + '. Remove ' + digit + ' from ' + (wrong.length === 1 ? 'it' : 'those ' + wrong.length + ' squares') + '.',
+              tier4Label: 'Remove ' + digit + ' from ' + (wrong.length === 1 ? 'that square' : wrong.length + ' squares')
+            }
+          });
         }
       }
     }

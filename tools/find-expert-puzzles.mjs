@@ -1,5 +1,5 @@
 // tools/find-expert-puzzles.mjs
-// Finds puzzles whose hardest needed step is an X-Wing (level 4) and prints
+// Finds puzzles whose hardest needed step is an Expert one (level 4) and prints
 // one per line as 81 digits (0 = empty). Used to build src/expert-bank.js:
 //   node tools/find-expert-puzzles.mjs <minutes> > found.txt
 // Slow by design (about 2 puzzles a minute per process), so it runs ahead of

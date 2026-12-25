@@ -168,3 +168,15 @@ test('R3: Finds a Y-Wing when it is the first step available', () => {
     'Y_WING'
   );
 });
+
+// Coloring: following one number's either-or links. Rated Expert, after
+// Swordfish. Real positions from generated Expert puzzles, one for each kind:
+// a square that sees both turns, and two squares on the same turn that meet.
+test('R3: Finds Coloring when it is the first step available, both kinds', () => {
+  const trap = stateFrom('coloring_trap', '305400060680053004004860300276534000058076432430208576860305000043709600090601003', ',12,,,19,27,1789,,1789,,,79,19,,,1279,129,,79,12,,,,27,,159,1579,,,,,,,189,189,189,19,,,19,,,,,,,,19,,19,,,,,,,127,,24,,1279,1249,179,15,,,,28,,,1258,158,57,,27,,248,,278,2458,');
+  assertFirstStepIs(trap, 'COLORING');
+  assert.match(getNextHumanHint(trap).tiers.tier3, /opposite turns/);
+  const wrap = stateFrom('coloring_wrap', '813900702729008400645270908084592070072806549956700280438009007591007804267480390', ',,,,456,45,,56,,,,,136,1356,,,13,56,,,,,,13,,13,,13,,,,,,16,,136,13,,,,13,,,,,,,,,134,134,,,13,,,,16,25,,16,25,,,,,36,236,,,26,,,,,,,15,,,15');
+  assertFirstStepIs(wrap, 'COLORING');
+  assert.match(getNextHumanHint(wrap).tiers.tier3, /same turn/);
+});
