@@ -155,3 +155,16 @@ test('R3: Finds a Swordfish when it is the first step available', () => {
     'SWORDFISH'
   );
 });
+
+// Y-Wing: three two-number squares that link up. Rated Expert, after X-Wing and
+// before Swordfish. A real position from a generated Expert puzzle.
+test('R3: Finds a Y-Wing when it is the first step available', () => {
+  assertFirstStepIs(
+    stateFrom(
+      'y_wing',
+      '000820673786391254200706819824617935007008426560002781008170362070269548602083197',
+      '149,19,159,,,45,,,,,,,,,,,,,,34,35,,45,,,,,,,,,,,,,,139,139,,59,35,,,,,,,39,49,34,,,,,49,59,,,,45,,,,13,,13,,,,,,,,45,,45,,,,,'
+    ),
+    'Y_WING'
+  );
+});

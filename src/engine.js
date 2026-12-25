@@ -211,6 +211,7 @@ export const TECHNIQUE_LEVEL = Object.freeze({
   NAKED_TRIPLE: 3,
   HIDDEN_TRIPLE: 3,
   X_WING: 4,
+  Y_WING: 4,
   SWORDFISH: 4
 });
 export const DIFFICULTY_LEVEL = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
@@ -416,6 +417,7 @@ export const TECHNIQUES = Object.freeze({
   NAKED_TRIPLE: { title: 'Three squares, three numbers', name: 'a Naked Triple' },
   HIDDEN_TRIPLE: { title: 'Three numbers, three squares', name: 'a Hidden Triple' },
   X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
+  Y_WING: { title: 'Three linked squares', name: 'a Y-Wing' },
   SWORDFISH: { title: 'Numbers in three lines', name: 'a Swordfish' },
   REVEAL_ANSWER: { title: 'Revealed answer' }
 });
@@ -1035,6 +1037,49 @@ function findHint(state) {
               tier2: 'Compare where a ' + digit + ' can go in ' + o.Base.toLowerCase() + ' ' + (l1 + 1) + ' and ' + o.Base.toLowerCase() + ' ' + (l2 + 1) + '.',
               tier3: 'In ' + o.Base.toLowerCase() + 's ' + (l1 + 1) + ' and ' + (l2 + 1) + ', the ' + digit + 's must sit in ' + o.Cross.toLowerCase() + 's ' + (x1 + 1) + ' and ' + (x2 + 1) + ', one in each. So no other square in those ' + o.Cross.toLowerCase() + 's can be ' + digit + '. Remove ' + digit + ' from the rest of them.',
               tier4Label: 'Remove ' + digit + ' from ' + o.Cross.toLowerCase() + 's ' + (x1 + 1) + ' and ' + (x2 + 1)
+            }
+          });
+        }
+      }
+    }
+  }
+
+  // Y-Wing (R3): a middle square whose notes are X and Y, and two end squares
+  // it shares a row, column or box with, whose notes are X and Z, and Y and Z.
+  // Whichever the middle square is, one end is Z, so any square that shares a
+  // row, column or box with both ends can't be Z. Easier to find than Swordfish.
+  {
+    const sees = (a, b) => a !== b && (getRow(a) === getRow(b) || getCol(a) === getCol(b) || getBox(a) === getBox(b));
+    const twos = [];
+    for (let i = 0; i < 81; i++) if (board[i] === 0 && candidates[i].length === 2) twos.push(i);
+    for (const mid of twos) {
+      const [x, y] = candidates[mid];
+      const ends = twos.filter((i) => sees(mid, i));
+      for (const a of ends) {
+        if (!candidates[a].includes(x) || candidates[a].includes(y)) continue;
+        const z = candidates[a].find((d) => d !== x);
+        for (const b of ends) {
+          if (b === a || !candidates[b].includes(y) || !candidates[b].includes(z)) continue;
+          const changes = [];
+          for (let i = 0; i < 81; i++) {
+            if (i !== mid && i !== a && i !== b && board[i] === 0 && candidates[i].includes(z) && sees(i, a) && sees(i, b)) {
+              changes.push({ index: i, digit: z });
+            }
+          }
+          if (changes.length === 0) continue;
+          return createHintPayload({
+            technique: 'Y_WING',
+            category: 'advanced',
+            requiresNotes: true,
+            targetDigit: z,
+            targetUnit: { type: 'box', index: getBox(mid) },
+            targetCells: [mid, a, b, ...changes.map((ch) => ch.index)],
+            action: { type: 'ELIMINATE_NOTES', changes },
+            tiers: {
+              tier1: 'Look for three squares whose notes show two numbers each: a middle one, and two ends that each share one number with it and one number with each other.',
+              tier2: 'Look at the square at ' + formatCoord(mid) + ' and the two-number squares it shares a row, column or box with.',
+              tier3: 'The square at ' + formatCoord(mid) + ' is either ' + x + ' or ' + y + '. If it is ' + x + ', the square at ' + formatCoord(a) + ' must be ' + z + '. If it is ' + y + ', the square at ' + formatCoord(b) + ' must be ' + z + '. Either way, one of those two squares is ' + z + '. So no square that shares a row, column or box with both of them can be ' + z + '. Remove ' + z + ' from ' + (changes.length === 1 ? 'that square' : 'those squares') + '.',
+              tier4Label: 'Remove ' + z + ' from ' + (changes.length === 1 ? 'that square' : changes.length + ' squares')
             }
           });
         }
