@@ -204,6 +204,12 @@ a.btn-subtle {
 /* Layered Cell Highlights (R7) */
 .cell.is-peer { background: var(--cell-peer); }
 .cell.is-match { background: var(--cell-match); }
+.note-digit.is-match {
+  background: var(--cell-match);
+  color: var(--text);
+  font-weight: 800;
+  border-radius: 3px;
+}
 .cell.is-selected { background: var(--cell-selected); }
 .cell.is-hint { background: var(--cell-hint); }
 .cell.is-error {
