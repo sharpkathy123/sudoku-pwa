@@ -20,8 +20,8 @@ A puzzle has exactly one solution, at least 17 clues and at least 8 different
 starting digits, and can be finished using only the steps the hint system
 knows. Its level is the hardest step it needs: Easy needs only scanning,
 Medium needs a Naked Single, Hard needs notes (pointing, claiming, pairs,
-triples) and Expert needs an X-Wing, a Y-Wing or a
-Swordfish. A puzzle is never harder than its level.
+triples) and Expert needs an X-Wing, a Y-Wing, a
+Swordfish or Coloring. A puzzle is never harder than its level.
 Expert puzzles are found ahead of time (they take about 30 seconds each to
 find) and kept in a bank (`src/expert-bank.js`); each deal reshuffles one
 (digits swapped, rows, columns, bands and stacks reordered, maybe flipped),
@@ -40,7 +40,7 @@ Tests:
 - R1: hard puzzles solve on hints alone, never harder than their level
 - R1: expert puzzles solve on hints alone, never harder than their level
 - R1: Requirements and tests stay in step (every rule tested, every test tied to a rule)
-- R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it that way
+- R1: Every Expert bank puzzle needs an Expert step, every kind is in the mix, and reshuffling keeps it that way
 
 ### R2. The game knows right from wrong
 
@@ -63,7 +63,8 @@ number traced across a box and a line (Pointing, then Claiming); then two
 numbers that fit only the same two squares; then three squares whose notes
 together hold only three numbers; then three numbers that fit only the same
 three squares; then an X-Wing; then a Y-Wing, three two-number squares that
-link up; then a Swordfish, the X-Wing idea across three rows or columns. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
+link up; then a Swordfish, the X-Wing idea across three rows or columns;
+then Coloring, following one number's either-or links. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
 the idea, the area, the proof, and then an Apply button that makes the move.
 Hints go by the notes on the board, not by the Notes switch, which only decides
 whether a tap writes a note or a number. Hints speak plainly to a beginner: a
@@ -92,6 +93,7 @@ Tests:
 - R3: Finds a Hidden Triple when it is the first step available
 - R3: Finds a Y-Wing when it is the first step available
 - R3: Finds a Swordfish when it is the first step available
+- R3: Finds Coloring when it is the first step available, both kinds
 - R3: Finds Claiming when it is the first step available
 - R3: Finds a Naked Pair when it is the first step available
 - R3: Finds a Hidden Pair when it is the first step available

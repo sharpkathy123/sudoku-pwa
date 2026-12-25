@@ -2,12 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXPERT_BANK } from '../src/expert-bank.js';
-import { countSolutions, ratePuzzle, reshufflePuzzle, DIFFICULTY_LEVEL, generatePuzzle } from '../src/engine.js';
+import { countSolutions, ratePuzzle, reshufflePuzzle, DIFFICULTY_LEVEL, generatePuzzle, getNextHumanHint } from '../src/engine.js';
+import { createInitialGameState } from '../src/schemas.js';
+import { applyMove } from '../src/state.js';
 import { useSeed } from './seeded-random.js';
 
 useSeed(17); // same puzzles on every run
 
-test('R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it that way', () => {
+test('R1: Every Expert bank puzzle needs an Expert step, every kind is in the mix, and reshuffling keeps it that way', () => {
   assert.ok(EXPERT_BANK.length >= 20, 'the bank needs enough puzzles to feel varied');
   assert.equal(new Set(EXPERT_BANK).size, EXPERT_BANK.length, 'no duplicates in the bank');
   let seed = 1;
@@ -17,7 +19,7 @@ test('R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it tha
     const givens = [...entry].map(Number);
     const { count, solution } = countSolutions(givens, 2);
     assert.equal(count, 1, 'bank puzzle ' + n + ' must have one solution');
-    assert.equal(ratePuzzle(givens, solution), DIFFICULTY_LEVEL.expert, 'bank puzzle ' + n + ' must need an X-Wing');
+    assert.equal(ratePuzzle(givens, solution), DIFFICULTY_LEVEL.expert, 'bank puzzle ' + n + ' must need an Expert step');
     {
       const shuffled = reshufflePuzzle(givens, random);
       const again = countSolutions(shuffled, 2);
@@ -26,6 +28,19 @@ test('R1: Every Expert bank puzzle needs an X-Wing, and reshuffling keeps it tha
     }
   });
   assert.equal(generatePuzzle('expert').level, DIFFICULTY_LEVEL.expert);
+  // Every Expert step shows up somewhere in the bank, so players meet them all.
+  const seen = new Set();
+  for (const entry of EXPERT_BANK) {
+    const givens = [...entry].map(Number);
+    let state = createInitialGameState({ puzzleId: 'bank', givens, solution: countSolutions(givens, 2).solution });
+    for (let k = 0; k < 500; k++) {
+      const hint = getNextHumanHint(state);
+      if (!hint) break;
+      seen.add(hint.technique);
+      state = applyMove(state, { type: 'APPLY_HINT', hint });
+    }
+  }
+  for (const step of ['X_WING', 'Y_WING', 'SWORDFISH', 'COLORING']) assert.ok(seen.has(step), 'no bank puzzle needs ' + step);
 });
 
 test('R3: Every solving step works the same way whichever way the board is turned', () => {
