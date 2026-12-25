@@ -118,3 +118,27 @@ test('R3: Notes steps come easiest to find first: a pair before Pointing and Cla
   }
   assert.ok(later > 0, 'no later notes step was checked');
 });
+
+// Triples: the pair steps with three squares and three numbers. They come after
+// hidden pairs and before X-Wing. Real mid-game positions from seeded play.
+test('R3: Finds a Naked Triple when it is the first step available', () => {
+  assertFirstStepIs(
+    stateFrom(
+      'naked_triple',
+      '020834579547002836983576124470003950090057240000008007039061485000089000060005790',
+      '16,,16,,,,,,,,,,19,19,,,,,,,,,,,,,,,,168,126,12,,,,18,1368,,168,16,,,,,138,123,15,125,49,49,,36,16,,27,,,27,,,,,,127,15,1245,2347,,,36,16,123,128,,1248,234,24,,,,123'
+    ),
+    'NAKED_TRIPLE'
+  );
+});
+
+test('R3: Finds a Hidden Triple when it is the first step available', () => {
+  assertFirstStepIs(
+    stateFrom(
+      'hidden_triple',
+      '001040900060900520090030400050402090000389000009000004246807300785103640913004008',
+      '358,237,,2567,,568,,3678,367,348,,478,,17,18,,,137,58,,278,2567,,1568,,1678,167,1368,,78,,167,,178,,367,146,27,247,,,,127,567,2567,1368,237,,567,1567,156,1278,367,,,,,,59,,,15,159,,,,,29,,,,29,,,,56,256,,27,57,'
+    ),
+    'HIDDEN_TRIPLE'
+  );
+});

@@ -208,6 +208,8 @@ export const TECHNIQUE_LEVEL = Object.freeze({
   BOX_LINE_REDUCTION: 3,
   NAKED_PAIR: 3,
   HIDDEN_PAIR: 3,
+  NAKED_TRIPLE: 3,
+  HIDDEN_TRIPLE: 3,
   X_WING: 4
 });
 export const DIFFICULTY_LEVEL = Object.freeze({ easy: 1, medium: 2, hard: 3, expert: 4 });
@@ -410,6 +412,8 @@ export const TECHNIQUES = Object.freeze({
   BOX_LINE_REDUCTION: { title: 'Numbers kept inside one box', name: 'Claiming, or a Box-Line Reduction' },
   NAKED_PAIR: { title: 'Two squares, two numbers', name: 'a Naked Pair' },
   HIDDEN_PAIR: { title: 'Two numbers, two squares', name: 'a Hidden Pair' },
+  NAKED_TRIPLE: { title: 'Three squares, three numbers', name: 'a Naked Triple' },
+  HIDDEN_TRIPLE: { title: 'Three numbers, three squares', name: 'a Hidden Triple' },
   X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
   REVEAL_ANSWER: { title: 'Revealed answer' }
 });
@@ -896,6 +900,91 @@ function findHint(state) {
             }
           }
         }
+      }
+    }
+  }
+
+  // Triples (R3): the same ideas as pairs, with three squares and three numbers.
+  // They come after hidden pairs and before X-Wing, easiest to find first.
+  const listAnd = (items) => items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
+  const listOr = (items) => items.slice(0, -1).join(', ') + ' or ' + items[items.length - 1];
+  // Squares already contain commas (row 4, column 5), so a list of them uses semicolons.
+  const listSquares = (cells) => cells.slice(0, -1).map(formatCoord).join('; ') + '; and ' + formatCoord(cells[cells.length - 1]);
+  const threes = (items) => {
+    const out = [];
+    for (let a = 0; a < items.length; a++)
+      for (let b = a + 1; b < items.length; b++)
+        for (let c = b + 1; c < items.length; c++) out.push([items[a], items[b], items[c]]);
+    return out;
+  };
+  const tripleUnits = [['box', UNITS.boxes], ['row', UNITS.rows], ['col', UNITS.cols]];
+
+  // Naked Triples: three squares whose notes together hold only three numbers.
+  for (const [unitType, unitList] of tripleUnits) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      const unitCells = unitList[uIdx];
+      const unitLabel = (unitType === 'box' ? 'box ' : unitType === 'row' ? 'row ' : 'column ') + (uIdx + 1);
+      const small = unitCells.filter((i) => board[i] === 0 && candidates[i].length >= 2 && candidates[i].length <= 3);
+      for (const trio of threes(small)) {
+        const digits = [...new Set(trio.flatMap((i) => candidates[i]))].sort((x, y) => x - y);
+        if (digits.length !== 3) continue;
+        const changes = [];
+        for (const other of unitCells) {
+          if (trio.includes(other) || board[other] !== 0) continue;
+          for (const d of digits) if (candidates[other].includes(d)) changes.push({ index: other, digit: d });
+        }
+        if (changes.length === 0) continue;
+        return createHintPayload({
+          technique: 'NAKED_TRIPLE',
+          category: 'subset',
+          requiresNotes: true,
+          targetDigit: digits[0],
+          targetUnit: { type: unitType, index: uIdx },
+          targetCells: [...trio, ...changes.map((ch) => ch.index)],
+          action: { type: 'ELIMINATE_NOTES', changes },
+          tiers: {
+            tier1: 'Find three squares in the same row, column or box whose notes, taken together, show only the same three numbers.',
+            tier2: 'Look in ' + unitLabel + ' for three squares that can only be ' + listAnd(digits) + '.',
+            tier3: 'The squares at ' + listSquares(trio) + ' must hold ' + listAnd(digits) + ' between them. So no other square in ' + unitLabel + ' can be ' + listOr(digits) + '. Remove them from the other notes there.',
+            tier4Label: 'Remove ' + listAnd(digits) + ' from ' + unitLabel
+          }
+        });
+      }
+    }
+  }
+
+  // Hidden Triples: three numbers that fit only the same three squares.
+  for (const [unitType, unitList] of tripleUnits) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      const unitCells = unitList[uIdx];
+      const unitLabel = (unitType === 'box' ? 'box ' : unitType === 'row' ? 'row ' : 'column ') + (uIdx + 1);
+      const spots = {};
+      for (const d of DIGITS) {
+        if (unitCells.some((i) => board[i] === d)) continue;
+        const pos = unitCells.filter((i) => board[i] === 0 && candidates[i].includes(d));
+        if (pos.length >= 2 && pos.length <= 3) spots[d] = pos;
+      }
+      for (const digits of threes(Object.keys(spots).map(Number))) {
+        const cells = [...new Set(digits.flatMap((d) => spots[d]))].sort((x, y) => x - y);
+        if (cells.length !== 3) continue;
+        const changes = [];
+        for (const i of cells) for (const extra of candidates[i]) if (!digits.includes(extra)) changes.push({ index: i, digit: extra });
+        if (changes.length === 0) continue;
+        return createHintPayload({
+          technique: 'HIDDEN_TRIPLE',
+          category: 'subset',
+          requiresNotes: true,
+          targetDigit: digits[0],
+          targetUnit: { type: unitType, index: uIdx },
+          targetCells: cells,
+          action: { type: 'ELIMINATE_NOTES', changes },
+          tiers: {
+            tier1: 'Find three numbers that fit in only the same three squares of a row, column or box.',
+            tier2: 'Look at where ' + listAnd(digits) + ' can go in ' + unitLabel + '.',
+            tier3: 'In ' + unitLabel + ', ' + listAnd(digits) + ' only fit at ' + listSquares(cells) + '. So those three squares must be ' + listAnd(digits) + '. Remove every other number from their notes.',
+            tier4Label: 'Keep only ' + listAnd(digits) + ' in those three squares'
+          }
+        });
       }
     }
   }
