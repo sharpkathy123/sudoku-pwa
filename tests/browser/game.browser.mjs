@@ -166,6 +166,7 @@ test('R7: In a real browser, tapping the selected square again or pressing Escap
   const { context, page, errors } = await openGame(SIZES.iPad);
   const highlights = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match').length);
   const square = '#sudokuGrid .cell.is-given';
+  assert.equal(await highlights(), 0, 'a game starts with no square selected');
   await page.click(square);
   assert.ok(await highlights() > 0, 'tapping a square selects and highlights it');
   await page.click(square);

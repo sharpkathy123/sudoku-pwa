@@ -145,8 +145,9 @@ Notes) shows only when it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every
 button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
-the game, and pausing hides the board. Tapping the selected square again, or
-pressing Escape, deselects it and clears its highlights. Light, Dark and High-Contrast themes keep text at a contrast of at
+the game, and pausing hides the board. A game starts with no square
+selected; tapping the selected square again, or pressing Escape, deselects it
+and clears its highlights. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:

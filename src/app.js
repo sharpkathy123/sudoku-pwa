@@ -23,7 +23,9 @@ const THEME_KEY = 'sudoku_studio_theme_v1';
 const THEMES = ['light', 'dark', 'high-contrast'];
 
 let state = null;
-let selectedCell = 0; // null when nothing is selected (R7)
+// null when nothing is selected. A game starts that way, so the first tap on
+// any square selects it rather than deselecting a square chosen for you (R7).
+let selectedCell = null;
 let notesMode = false;
 let lockedDigit = null;
 let activeHint = null;
@@ -62,6 +64,7 @@ function startNewGame(difficulty) {
   activeHint = null;
   hintTier = 1;
   lockedDigit = null;
+  selectedCell = null;
   lastTick = Date.now();
   el('difficultySelect').value = diff;
   scheduleSave();
@@ -79,6 +82,7 @@ function resetCurrentGame() {
   activeHint = null;
   hintTier = 1;
   lockedDigit = null;
+  selectedCell = null;
   lastTick = Date.now();
   scheduleSave();
   render();
