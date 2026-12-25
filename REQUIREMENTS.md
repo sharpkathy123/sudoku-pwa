@@ -1,6 +1,6 @@
 # Sudoku Studio: Requirements
 
-Seven rules describe the whole app. Each one names the tests that check it,
+Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
 no rule, or if a listed test is missing. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
@@ -151,6 +151,18 @@ Tests:
 - R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
+
+### R8. Every change is one the owner asked for
+
+A change touches only what the owner asked for. The words the game shows (the
+screen, its buttons and messages, and every kind of hint) are recorded in one
+list, and the checks fail on any change to them until the list is updated on
+purpose. Every pull request says which requirements and which wording it
+changes, or says none, so the owner approves each one.
+
+Tests:
+- R8: The words the game shows match the recorded list
+- R8: A PR must list every requirement and wording change it makes (PR check)
 
 ---
 
