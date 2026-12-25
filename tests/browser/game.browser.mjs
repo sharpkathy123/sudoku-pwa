@@ -97,7 +97,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         const board = document.getElementById('sudokuGrid').getBoundingClientRect();
         const offScreen = [...shown, { label: 'board', box: board }].filter(({ box }) => box.left < 0 || box.top < 0 ||
           box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1).map((b) => b.label);
-        const small = shown.filter(({ box }) => box.height < 43.5).map((b) => b.label + ' ' + Math.round(box.height));
+        const small = shown.filter(({ box }) => box.height < 43.5).map((b) => b.label + ' ' + Math.round(b.box.height));
         // Every square stays inside the board, and nothing else sits on the board.
         const spill = [...document.querySelectorAll('#sudokuGrid .cell')].filter((c) => {
           const b = c.getBoundingClientRect();
