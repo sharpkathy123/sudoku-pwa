@@ -39,21 +39,24 @@
 
     <!-- Main Play Area -->
     <main class="play-area">
-      <div class="board-wrapper">
-        <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku Board"></div>
+      <!-- The board takes the room the controls leave, so nothing overlaps (R7) -->
+      <div class="board-space">
+        <div class="board-wrapper">
+          <div id="sudokuGrid" class="sudoku-grid" role="grid" aria-label="Sudoku Board"></div>
 
-        <!-- Anti-Peek Pause Overlay (R7) -->
-        <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-          <h2>Game Paused</h2>
-          <p id="pauseStats">Time: 00:00</p>
-          <button id="resumeBtn" class="btn-primary" type="button">Resume Game</button>
-        </div>
+          <!-- Anti-Peek Pause Overlay (R7) -->
+          <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+            <h2>Game Paused</h2>
+            <p id="pauseStats">Time: 00:00</p>
+            <button id="resumeBtn" class="btn-primary" type="button">Resume Game</button>
+          </div>
 
-        <!-- Win Overlay (R2) -->
-        <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
-          <h2>Puzzle Solved!</h2>
-          <p id="winStats"></p>
-          <button id="winNewGameBtn" class="btn-primary" type="button">Play Next Puzzle</button>
+          <!-- Win Overlay (R2) -->
+          <div id="winOverlay" class="overlay hidden" role="dialog" aria-modal="true">
+            <h2>Puzzle Solved!</h2>
+            <p id="winStats"></p>
+            <button id="winNewGameBtn" class="btn-primary" type="button">Play Next Puzzle</button>
+          </div>
         </div>
       </div>
       <!-- Controls & Progressive Hint Panel -->
