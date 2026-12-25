@@ -132,7 +132,9 @@ The game interrupts, warns or advises only when it applies right now: New
 and Reset ask before discarding unfinished progress and never when there is
 nothing to lose (a fresh board or a finished puzzle), an open hint closes as
 soon as the board or notes change, and an offered action (such as Fill Unit
-Notes) shows only when it would change something. Every
+Notes) shows only when it would change something. The number
+buttons use all the width the screen allows (the full width below the board,
+or the whole column beside it), so they are hard to miss. Every
 button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
@@ -149,6 +151,7 @@ Tests:
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
 - R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
+- R7: In a real browser, the number buttons are as wide as the screen allows (browser check)
 - R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
