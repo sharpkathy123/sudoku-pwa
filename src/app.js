@@ -169,8 +169,8 @@ function renderHintDrawer() {
     return;
   }
   card.classList.remove('hidden');
-  el('hintBadge').textContent = activeHint.technique.replace(/_/g, ' ');
-  el('hintTierLabel').textContent = 'Tier ' + hintTier + ' of 4';
+  el('hintBadge').textContent = activeHint.title;
+  el('hintTierLabel').textContent = 'Step ' + hintTier + ' of 3';
 
   const tierText = hintTier === 1
     ? activeHint.tiers.tier1
