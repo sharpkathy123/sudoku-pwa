@@ -20,7 +20,7 @@ A puzzle has exactly one solution, at least 17 clues and at least 8 different
 starting digits, and can be finished using only the steps the hint system
 knows. Its level is the hardest step it needs: Easy needs only scanning,
 Medium needs a Naked Single, Hard needs notes (pointing, claiming, pairs,
-triples) and Expert needs an X-Wing. A puzzle is never harder than its level.
+triples) and Expert needs an X-Wing or a Swordfish. A puzzle is never harder than its level.
 Expert puzzles are found ahead of time (they take about 30 seconds each to
 find) and kept in a bank (`src/expert-bank.js`); each deal reshuffles one
 (digits swapped, rows, columns, bands and stacks reordered, maybe flipped),
@@ -61,7 +61,8 @@ two squares in one row, column or box showing the same two numbers; then one
 number traced across a box and a line (Pointing, then Claiming); then two
 numbers that fit only the same two squares; then three squares whose notes
 together hold only three numbers; then three numbers that fit only the same
-three squares; then an X-Wing. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
+three squares; then an X-Wing; then a Swordfish, the same idea across three
+rows or columns. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
 the idea, the area, the proof, and then an Apply button that makes the move.
 Hints go by the notes on the board, not by the Notes switch, which only decides
 whether a tap writes a note or a number. Hints speak plainly to a beginner: a
@@ -88,6 +89,7 @@ Tests:
 - R3: Notes steps come easiest to find first: a pair before Pointing and Claiming
 - R3: Finds a Naked Triple when it is the first step available
 - R3: Finds a Hidden Triple when it is the first step available
+- R3: Finds a Swordfish when it is the first step available
 - R3: Finds Claiming when it is the first step available
 - R3: Finds a Naked Pair when it is the first step available
 - R3: Finds a Hidden Pair when it is the first step available
