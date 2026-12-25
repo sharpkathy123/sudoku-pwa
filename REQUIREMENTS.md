@@ -55,8 +55,12 @@ Tests:
 ### R3. Hints teach, never mislead, and always move forward
 
 Hints follow the order a person scans a board: visual steps first, then steps
-that need notes. Each hint opens in four steps (the idea, the area, the proof,
-then Apply). Mistakes are pointed out before anything else, and so is a note
+that need notes. Each hint opens in three steps (the idea, the area, the
+proof) and ends with an Apply button. Hints speak plainly to a beginner: a
+step that works from notes first says what notes are and to tap Auto Notes,
+no hint uses grid jargon (cells, candidates, units, R3C4), each hint card has
+a plain title, and a technique's proper name comes only at the end of the
+last step, after the move is explained. Mistakes are pointed out before anything else, and so is a note
 that removes a cell's answer. Note-based steps read the player's own notes,
 every applied hint changes the board or the notes, and no hint ever removes an
 answer. When no known step applies, the hint says plainly that it reveals an
@@ -69,6 +73,7 @@ available, or the test checks an easier step by mistake.
 
 Tests:
 - R3: First hint uses visual scanning with four steps
+- R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
 - R3: Finds a Pointing Pair when it is the first step available

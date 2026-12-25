@@ -5,7 +5,8 @@ import { EXPERT_BANK } from './expert-bank.js';
 export const getRow = (index) => Math.floor(index / 9);
 export const getCol = (index) => index % 9;
 export const getBox = (index) => Math.floor(getRow(index) / 3) * 3 + Math.floor(getCol(index) / 3);
-export const formatCoord = (index) => 'R' + (getRow(index) + 1) + 'C' + (getCol(index) + 1);
+// Plain words for a square's position (R3: no grid shorthand like R3C4).
+export const formatCoord = (index) => 'row ' + (getRow(index) + 1) + ', column ' + (getCol(index) + 1);
 
 const PEERS_TABLE = Array.from({ length: 81 }, (_, i) => {
   const peers = new Set();
@@ -391,7 +392,48 @@ export function getWorkingCandidates(state, board = getEffectiveBoard(state)) {
   });
 }
 
+/**
+ * R3: every hint is written for a beginner. Each technique has a plain title
+ * for the hint card and the proper name a player can look up later. The name
+ * is only given at the end of the last step, after the move is explained.
+ */
+export const TECHNIQUES = Object.freeze({
+  ERROR_INTERCEPT: { title: 'Mistake to fix' },
+  NOTE_ERROR: { title: 'Note to fix' },
+  FULL_HOUSE: { title: 'Last empty square', name: 'a Full House' },
+  CROSS_HATCHING_BOX: { title: 'Only spot in a box', name: 'cross-hatching' },
+  HIDDEN_SINGLE_LINE: { title: 'Only spot in a row or column', name: 'a Hidden Single' },
+  NAKED_SINGLE: { title: 'Only number that fits', name: 'a Naked Single' },
+  NAKED_SINGLE_NOTES: { title: 'Only number left in the notes', name: 'a Naked Single' },
+  HIDDEN_SINGLE_NOTES: { title: 'Only spot left in the notes', name: 'a Hidden Single' },
+  POINTING_PAIR: { title: 'Numbers lined up in a box', name: 'a Pointing Pair (or Triple)' },
+  BOX_LINE_REDUCTION: { title: 'Numbers kept inside one box', name: 'Claiming, or a Box-Line Reduction' },
+  NAKED_PAIR: { title: 'Two squares, two numbers', name: 'a Naked Pair' },
+  HIDDEN_PAIR: { title: 'Two numbers, two squares', name: 'a Hidden Pair' },
+  X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
+  REVEAL_ANSWER: { title: 'Revealed answer' }
+});
+
+// What a beginner needs to hear before any step that works from notes.
+const NOTES_INTRO = 'This step uses notes: the small numbers that show what could still go in each empty square. Tap Auto Notes to fill them in. ';
+
 export function getNextHumanHint(state) {
+  const hint = findHint(state);
+  if (!hint) return null;
+  const info = TECHNIQUES[hint.technique];
+  assertInvariant(info, 'Every hint technique needs a plain title in TECHNIQUES: ' + hint.technique);
+  const tiers = { ...hint.tiers };
+  if (hint.requiresNotes && hint.technique !== 'NOTE_ERROR') {
+    // Explain notes when the squares this hint is about have none yet.
+    const noNotes = hint.targetCells.some((i) => state.pencilMarks[i].length === 0 &&
+      state.givens[i] === 0 && state.userEntries[i] === 0);
+    tiers.tier1 = (noNotes ? NOTES_INTRO : 'Use your notes. ') + tiers.tier1;
+  }
+  if (info.name) tiers.tier3 = tiers.tier3 + ' This is called ' + info.name + '.';
+  return { ...hint, title: info.title, tiers };
+}
+
+function findHint(state) {
   const board = getEffectiveBoard(state);
 
   const errors = [];
@@ -418,8 +460,8 @@ export function getNextHumanHint(state) {
       },
       tiers: {
         tier1: 'There ' + countText + ' on the board. Fix mistakes before continuing.',
-        tier2: 'Check Box ' + (getBox(firstErr) + 1) + ' (Row ' + (getRow(firstErr) + 1) + ') for an entry that conflicts with the puzzle solution.',
-        tier3: 'The digit ' + state.userEntries[firstErr] + ' in ' + formatCoord(firstErr) + ' does not belong there.',
+        tier2: 'Look in box ' + (getBox(firstErr) + 1) + ', around row ' + (getRow(firstErr) + 1) + ', for a number that does not belong.',
+        tier3: 'The ' + state.userEntries[firstErr] + ' in ' + formatCoord(firstErr) + ' does not belong there.',
         tier4Label: errors.length === 1 ? 'Clear Mistake' : 'Clear All Mistakes'
       }
     });
@@ -454,9 +496,9 @@ export function getNextHumanHint(state) {
       },
       tiers: {
         tier1: badNotes.length === 1
-          ? 'One of your notes removes a number that cell still needs.'
-          : badNotes.length + ' cells have notes that remove a number they still need.',
-        tier2: 'Check the notes in Box ' + (getBox(first) + 1) + ' (Row ' + (getRow(first) + 1) + ').',
+          ? 'The notes in one square leave out a number that square still needs.'
+          : badNotes.length + ' squares have notes that leave out a number they still need.',
+        tier2: 'Check the notes in box ' + (getBox(first) + 1) + ', around row ' + (getRow(first) + 1) + '.',
         tier3: 'The notes in ' + formatCoord(first) + ' leave out a number that can still go there.',
         tier4Label: badNotes.length === 1 ? 'Fix the Note' : 'Fix the Notes'
       }
@@ -492,9 +534,9 @@ export function getNextHumanHint(state) {
           targetCells: [targetIdx],
           action: { type: 'PLACE_DIGIT', changes: [{ index: targetIdx, digit }] },
           tiers: {
-            tier1: 'Look for a ' + unitType + ' that is missing only a single digit (Full House).',
-            tier2: 'Focus on ' + unitLabel + ' - it has 8 of its 9 cells already filled.',
-            tier3: formatCoord(targetIdx) + ' is the only remaining empty cell in ' + unitLabel + ', so it must be ' + digit + '.',
+            tier1: 'Look for a row, column or box with only one empty square left.',
+            tier2: 'Look at ' + unitLabel.toLowerCase() + ': 8 of its 9 squares are filled.',
+            tier3: 'The last empty square in ' + unitLabel.toLowerCase() + ' is ' + formatCoord(targetIdx) + ', and the only number missing there is ' + digit + '.',
             tier4Label: 'Place ' + digit + ' in ' + formatCoord(targetIdx)
           }
         });
@@ -524,9 +566,9 @@ export function getNextHumanHint(state) {
           targetCells: [targetIdx],
           action: { type: 'PLACE_DIGIT', changes: [{ index: targetIdx, digit }] },
           tiers: {
-            tier1: 'Use cross-hatching to place a ' + digit + '. There ' + countDesc + ' already on the board.',
-            tier2: 'Scan Box ' + (bIdx + 1) + ' to see where the digit ' + digit + ' can fit.',
-            tier3: 'Intersecting rows and columns block every other empty cell in Box ' + (bIdx + 1) + ', leaving only ' + formatCoord(targetIdx) + ' for ' + digit + '.',
+            tier1: 'Find a box where a ' + digit + ' has only one place to go. There ' + countDesc + ' on the board already.',
+            tier2: 'Look at box ' + (bIdx + 1) + '. Which of its empty squares share a row or column with a ' + digit + '?',
+            tier3: 'Every other empty square in box ' + (bIdx + 1) + ' shares a row or column with a ' + digit + ', so the ' + digit + ' goes in ' + formatCoord(targetIdx) + '.',
             tier4Label: 'Place ' + digit + ' in ' + formatCoord(targetIdx)
           }
         });
@@ -553,9 +595,9 @@ export function getNextHumanHint(state) {
             targetCells: [targetIdx],
             action: { type: 'PLACE_DIGIT', changes: [{ index: targetIdx, digit }] },
             tiers: {
-              tier1: 'Scan along rows and columns for a Hidden Single ' + digit + '.',
-              tier2: 'Look closely at ' + unitLabel + ' - where can the digit ' + digit + ' go?',
-              tier3: 'All other open cells in ' + unitLabel + ' already see a ' + digit + ' in their column, row, or box, forcing ' + digit + ' into ' + formatCoord(targetIdx) + '.',
+              tier1: 'Find a row or column where a ' + digit + ' has only one place to go.',
+              tier2: 'Look at ' + unitLabel.toLowerCase() + '. Where can a ' + digit + ' go?',
+              tier3: 'Every other empty square in ' + unitLabel.toLowerCase() + ' already has a ' + digit + ' in its row, column or box, so the ' + digit + ' goes in ' + formatCoord(targetIdx) + '.',
               tier4Label: 'Place ' + digit + ' in ' + formatCoord(targetIdx)
             }
           });
@@ -577,9 +619,9 @@ export function getNextHumanHint(state) {
         targetCells: [i],
         action: { type: 'PLACE_DIGIT', changes: [{ index: i, digit }] },
         tiers: {
-          tier1: 'Look for a Naked Single - an empty cell where 8 different digits are already visible in its row, column, and box.',
-          tier2: 'Examine the empty cells inside Box ' + (getBox(i) + 1) + ' (along Row ' + (getRow(i) + 1) + ').',
-          tier3: 'Every digit except ' + digit + ' already appears in ' + formatCoord(i) + ' row, column, or box, leaving ' + digit + ' as the sole candidate.',
+          tier1: 'Find an empty square that can only be one number, because the other 8 numbers already appear in its row, column or box.',
+          tier2: 'Look at the empty squares in box ' + (getBox(i) + 1) + ', around row ' + (getRow(i) + 1) + '.',
+          tier3: 'Every number except ' + digit + ' already appears in the row, column or box of ' + formatCoord(i) + ', so it must be ' + digit + '.',
           tier4Label: 'Place ' + digit + ' in ' + formatCoord(i)
         }
       });
@@ -602,8 +644,8 @@ export function getNextHumanHint(state) {
         targetCells: [i],
         action: { type: 'PLACE_DIGIT', changes: [{ index: i, digit }] },
         tiers: {
-          tier1: 'Look at your notes for a cell with only one number left.',
-          tier2: 'Check the notes in Box ' + (getBox(i) + 1) + ' (Row ' + (getRow(i) + 1) + ').',
+          tier1: 'Look for a square whose notes show only one number.',
+          tier2: 'Check the notes in box ' + (getBox(i) + 1) + ', around row ' + (getRow(i) + 1) + '.',
           tier3: 'After the notes you have removed, ' + formatCoord(i) + ' can only be ' + digit + '.',
           tier4Label: 'Place ' + digit + ' in ' + formatCoord(i)
         }
@@ -632,9 +674,9 @@ export function getNextHumanHint(state) {
             targetCells: [targetIdx],
             action: { type: 'PLACE_DIGIT', changes: [{ index: targetIdx, digit }] },
             tiers: {
-              tier1: 'Look at your notes for a ' + digit + ' that has only one place left in a box, row, or column.',
-              tier2: 'Look at the notes for ' + digit + ' in ' + unitLabel + '.',
-              tier3: 'After the notes you have removed, ' + formatCoord(targetIdx) + ' is the only place left for ' + digit + ' in ' + unitLabel + '.',
+              tier1: 'Look in your notes for a ' + digit + ' that has only one place left in a row, column or box.',
+              tier2: 'Look at the notes for ' + digit + ' in ' + unitLabel.toLowerCase() + '.',
+              tier3: 'After the notes you have removed, ' + formatCoord(targetIdx) + ' is the only place left for ' + digit + ' in ' + unitLabel.toLowerCase() + '.',
               tier4Label: 'Place ' + digit + ' in ' + formatCoord(targetIdx)
             }
           });
@@ -668,10 +710,10 @@ export function getNextHumanHint(state) {
                 changes: eliminations.map((index) => ({ index, digit }))
               },
               tiers: {
-                tier1: 'Simple scanning has stalled. Look for a Pointing Pair or Triple of ' + digit + 's confined to a single line inside a box.',
-                tier2: 'Check where ' + digit + ' can go inside Box ' + (bIdx + 1) + ' - all possibilities align on Row ' + (r + 1) + '.',
-                tier3: 'Because ' + digit + ' in Box ' + (bIdx + 1) + ' must lie on Row ' + (r + 1) + ', you can eliminate ' + digit + ' as a candidate from all other cells in Row ' + (r + 1) + '.',
-                tier4Label: 'Remove candidate ' + digit + ' from Row ' + (r + 1)
+                tier1: 'Find a box where every place a ' + digit + ' could go is in the same row.',
+                tier2: 'Look at box ' + (bIdx + 1) + ': every square that could hold a ' + digit + ' is in row ' + (r + 1) + '.',
+                tier3: 'The ' + digit + ' for box ' + (bIdx + 1) + ' has to be somewhere in row ' + (r + 1) + ', so no other square in row ' + (r + 1) + ' can be ' + digit + '. Remove ' + digit + ' from the notes in the rest of row ' + (r + 1) + '.',
+                tier4Label: 'Remove ' + digit + ' from row ' + (r + 1)
               }
             });
           }
@@ -695,10 +737,10 @@ export function getNextHumanHint(state) {
                 changes: eliminations.map((index) => ({ index, digit }))
               },
               tiers: {
-                tier1: 'Simple scanning has stalled. Look for a Pointing Pair or Triple of ' + digit + 's aligned vertically inside a box.',
-                tier2: 'Check where ' + digit + ' can go inside Box ' + (bIdx + 1) + ' - all possibilities align on Column ' + (c + 1) + '.',
-                tier3: 'Because ' + digit + ' in Box ' + (bIdx + 1) + ' must lie in Column ' + (c + 1) + ', eliminate ' + digit + ' from all other cells in Column ' + (c + 1) + '.',
-                tier4Label: 'Remove candidate ' + digit + ' from Column ' + (c + 1)
+                tier1: 'Find a box where every place a ' + digit + ' could go is in the same column.',
+                tier2: 'Look at box ' + (bIdx + 1) + ': every square that could hold a ' + digit + ' is in column ' + (c + 1) + '.',
+                tier3: 'The ' + digit + ' for box ' + (bIdx + 1) + ' has to be somewhere in column ' + (c + 1) + ', so no other square in column ' + (c + 1) + ' can be ' + digit + '. Remove ' + digit + ' from the notes in the rest of column ' + (c + 1) + '.',
+                tier4Label: 'Remove ' + digit + ' from column ' + (c + 1)
               }
             });
           }
@@ -736,10 +778,10 @@ export function getNextHumanHint(state) {
                   changes: eliminations.map((index) => ({ index, digit }))
                 },
                 tiers: {
-                  tier1: 'Look for a Box-Line Reduction where all candidates for ' + digit + ' in a line fall inside one box.',
-                  tier2: 'In ' + lineLabel + ', the digit ' + digit + ' can only go inside Box ' + (bIdx + 1) + '.',
-                  tier3: 'Because ' + lineLabel + ' needs a ' + digit + ' inside Box ' + (bIdx + 1) + ', remove ' + digit + ' from all other cells in Box ' + (bIdx + 1) + '.',
-                  tier4Label: 'Remove candidate ' + digit + ' from Box ' + (bIdx + 1)
+                  tier1: 'Find a row or column where every place a ' + digit + ' could go is inside one box.',
+                  tier2: 'In ' + lineLabel.toLowerCase() + ', a ' + digit + ' can only go inside box ' + (bIdx + 1) + '.',
+                  tier3: 'The ' + digit + ' for ' + lineLabel.toLowerCase() + ' has to be inside box ' + (bIdx + 1) + ', so no other square in box ' + (bIdx + 1) + ' can be ' + digit + '. Remove ' + digit + ' from the notes in the rest of box ' + (bIdx + 1) + '.',
+                  tier4Label: 'Remove ' + digit + ' from box ' + (bIdx + 1)
                 }
               });
             }
@@ -778,7 +820,7 @@ export function getNextHumanHint(state) {
               }
             }
             if (changes.length > 0) {
-              const pairStr = '{' + pair[0] + ', ' + pair[1] + '}';
+              const pairStr = pair[0] + ' and ' + pair[1];
               return createHintPayload({
                 technique: 'NAKED_PAIR',
                 category: 'subset',
@@ -788,10 +830,10 @@ export function getNextHumanHint(state) {
                 targetCells: [c1, c2, ...changes.map((ch) => ch.index)],
                 action: { type: 'ELIMINATE_NOTES', changes },
                 tiers: {
-                  tier1: 'Fill in notes and scan for a Naked Pair - two cells sharing the exact same two candidates.',
-                  tier2: 'Look inside ' + unitLabel + ' for two cells restricted to ' + pairStr + '.',
-                  tier3: formatCoord(c1) + ' and ' + formatCoord(c2) + ' form a Naked Pair ' + pairStr + ' in ' + unitLabel + ', eliminating those digits from other cells in ' + unitLabel + '.',
-                  tier4Label: 'Eliminate ' + pairStr + ' from peers in ' + unitLabel
+                  tier1: 'Find two squares in the same row, column or box whose notes show the same two numbers and nothing else.',
+                  tier2: 'Look in ' + unitLabel.toLowerCase() + ' for two squares that can only be ' + pairStr + '.',
+                  tier3: 'The squares at ' + formatCoord(c1) + ' and ' + formatCoord(c2) + ' must hold ' + pairStr + ' between them, so no other square in ' + unitLabel.toLowerCase() + ' can be ' + pairStr + '. Remove them from the other notes there.',
+                  tier4Label: 'Remove ' + pairStr + ' from ' + unitLabel.toLowerCase()
                 }
               });
             }
@@ -821,7 +863,7 @@ export function getNextHumanHint(state) {
               }
             }
             if (changes.length > 0) {
-              const pairStr = '{' + d1 + ', ' + d2 + '}';
+              const pairStr = d1 + ' and ' + d2;
               return createHintPayload({
                 technique: 'HIDDEN_PAIR',
                 category: 'subset',
@@ -831,10 +873,10 @@ export function getNextHumanHint(state) {
                 targetCells: [...p1],
                 action: { type: 'ELIMINATE_NOTES', changes },
                 tiers: {
-                  tier1: 'Look for a Hidden Pair - two digits that can only appear in the same two cells of a unit.',
-                  tier2: 'Examine ' + unitLabel + ' to see where ' + d1 + ' and ' + d2 + ' can fit.',
-                  tier3: 'In ' + unitLabel + ', ' + pairStr + ' only appear in ' + formatCoord(p1[0]) + ' and ' + formatCoord(p1[1]) + ', stripping all other candidates from those two cells.',
-                  tier4Label: 'Lock ' + pairStr + ' in ' + formatCoord(p1[0]) + ' & ' + formatCoord(p1[1])
+                  tier1: 'Find two numbers that fit in only the same two squares of a row, column or box.',
+                  tier2: 'Look at where ' + d1 + ' and ' + d2 + ' can go in ' + unitLabel.toLowerCase() + '.',
+                  tier3: 'In ' + unitLabel.toLowerCase() + ', ' + pairStr + ' only fit at ' + formatCoord(p1[0]) + ' and ' + formatCoord(p1[1]) + ', so those two squares must be ' + pairStr + '. Remove every other number from their notes.',
+                  tier4Label: 'Keep only ' + pairStr + ' in those two squares'
                 }
               });
             }
@@ -884,10 +926,10 @@ export function getNextHumanHint(state) {
             targetCells: [...corners, ...changes.map((ch) => ch.index)],
             action: { type: 'ELIMINATE_NOTES', changes },
             tiers: {
-              tier1: 'Look for an X-Wing pattern on the digit ' + digit + ' across two parallel rows or columns.',
-              tier2: 'Compare the candidate positions for ' + digit + ' in ' + o.Base + ' ' + (l1 + 1) + ' and ' + o.Base + ' ' + (l2 + 1) + '.',
-              tier3: 'Digit ' + digit + ' forms an X-Wing in ' + o.Base + 's ' + (l1 + 1) + ' & ' + (l2 + 1) + ' on ' + o.Cross + 's ' + (x1 + 1) + ' & ' + (x2 + 1) + ', eliminating ' + digit + ' from the rest of those ' + o.Cross.toLowerCase() + 's.',
-              tier4Label: 'Eliminate ' + digit + ' along ' + o.Cross + 's ' + (x1 + 1) + ' & ' + (x2 + 1)
+              tier1: 'Find two rows, or two columns, where a ' + digit + ' fits in exactly two places, and those places line up.',
+              tier2: 'Compare where a ' + digit + ' can go in ' + o.Base.toLowerCase() + ' ' + (l1 + 1) + ' and ' + o.Base.toLowerCase() + ' ' + (l2 + 1) + '.',
+              tier3: 'In ' + o.Base.toLowerCase() + 's ' + (l1 + 1) + ' and ' + (l2 + 1) + ', the ' + digit + 's must sit in ' + o.Cross.toLowerCase() + 's ' + (x1 + 1) + ' and ' + (x2 + 1) + ', one in each. So no other square in those ' + o.Cross.toLowerCase() + 's can be ' + digit + '. Remove ' + digit + ' from the rest of them.',
+              tier4Label: 'Remove ' + digit + ' from ' + o.Cross.toLowerCase() + 's ' + (x1 + 1) + ' and ' + (x2 + 1)
             }
           });
         }
@@ -907,9 +949,9 @@ export function getNextHumanHint(state) {
     targetCells: [nextEmpty],
     action: { type: 'PLACE_DIGIT', changes: [{ index: nextEmpty, digit }] },
     tiers: {
-      tier1: 'None of the solving steps this hint system knows applies here.',
-      tier2: 'The next hint reveals one answer in Box ' + (getBox(nextEmpty) + 1) + '.',
-      tier3: 'This is the answer from the solution, not a step you could see: ' + formatCoord(nextEmpty) + ' is ' + digit + '.',
+      tier1: 'None of the steps these hints know will work here.',
+      tier2: 'The next step shows one answer in box ' + (getBox(nextEmpty) + 1) + '.',
+      tier3: 'This answer comes from the solution, not from a step you could see: ' + formatCoord(nextEmpty) + ' is ' + digit + '.',
       tier4Label: 'Place ' + digit + ' in ' + formatCoord(nextEmpty)
     }
   });
