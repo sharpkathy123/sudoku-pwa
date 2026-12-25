@@ -29,7 +29,9 @@ function pageText() {
 function appText() {
   const src = read('src/app.js').replace(/^\s*\/\/.*$/gm, '');
   const literals = [...src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]);
-  return sorted(literals.filter((t) => /[A-Za-z]/.test(t) && (/ /.test(t) || /^[A-Z][a-z]*$|^[A-Z]+$/.test(t))));
+  // Keyboard key names (e.key === 'Escape') are never shown, so they are left out.
+  const keys = new Set([...src.matchAll(/e\.key(?: === |\.startsWith\()'([^']+)'/g)].map((m) => m[1]));
+  return sorted(literals.filter((t) => !keys.has(t) && /[A-Za-z]/.test(t) && (/ /.test(t) || /^[A-Z][a-z]*$|^[A-Z]+$/.test(t))));
 }
 
 // Hints, from real games, with the numbers taken out so only the wording counts.

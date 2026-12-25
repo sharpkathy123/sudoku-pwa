@@ -145,7 +145,9 @@ Notes) shows only when it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every
 button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
-the game, and pausing hides the board. Light, Dark and High-Contrast themes keep text at a contrast of at
+the game, and pausing hides the board. A game starts with no square
+selected; tapping the selected square again, or pressing Escape, deselects it
+and clears its highlights. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -156,6 +158,7 @@ Tests:
 - R7: Every board change closes a hint that no longer applies (code check)
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: In a real browser, the keyboard can play the game (browser check)
+- R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
