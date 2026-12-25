@@ -162,6 +162,28 @@ test('R4: In a real browser, tapping a number also highlights it in the notes (b
   await context.close();
 }));
 
+test('R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.iPad);
+  const highlights = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match').length);
+  const square = '#sudokuGrid .cell.is-given';
+  await page.click(square);
+  assert.ok(await highlights() > 0, 'tapping a square selects and highlights it');
+  await page.click(square);
+  assert.equal(await highlights(), 0, 'tapping the selected square again clears every highlight');
+  await page.click(square);
+  assert.ok(await highlights() > 0, 'tapping it once more selects it again');
+  await page.keyboard.press('Escape');
+  assert.equal(await highlights(), 0, 'Escape clears every highlight');
+  // With nothing selected, number, erase and arrow keys still work without errors.
+  await page.click('#numberPad .num-btn:not(.is-complete)');
+  await page.click('#eraseBtn');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await highlights() > 0, 'an arrow key selects a square again');
+  assert.deepEqual(errors, []);
+  await context.close();
+}));
+
 test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');

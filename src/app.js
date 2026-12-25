@@ -23,7 +23,7 @@ const THEME_KEY = 'sudoku_studio_theme_v1';
 const THEMES = ['light', 'dark', 'high-contrast'];
 
 let state = null;
-let selectedCell = 0;
+let selectedCell = 0; // null when nothing is selected (R7)
 let notesMode = false;
 let lockedDigit = null;
 let activeHint = null;
@@ -88,15 +88,15 @@ function renderGrid() {
   const grid = el('sudokuGrid');
   grid.innerHTML = '';
   const board = getEffectiveBoard(state);
-  const selectedVal = board[selectedCell];
-  const peers = getPeers(selectedCell);
+  const selectedVal = selectedCell === null ? 0 : board[selectedCell];
+  const peers = selectedCell === null ? new Set() : getPeers(selectedCell);
   const hintCells = activeHint && hintTier >= 3 ? new Set(activeHint.targetCells) : new Set();
 
   for (let i = 0; i < 81; i++) {
     const cell = document.createElement('div');
     cell.className = 'cell';
     cell.setAttribute('role', 'gridcell');
-    cell.setAttribute('tabindex', i === selectedCell ? '0' : '-1');
+    cell.setAttribute('tabindex', i === (selectedCell ?? 0) ? '0' : '-1');
     cell.dataset.index = String(i);
     cell.dataset.row = String(getRow(i));
     cell.dataset.col = String(getCol(i));
@@ -226,6 +226,12 @@ function commit(nextState, { keepHint = false } = {}) {
 }
 
 function handleCellTap(index) {
+  // Tapping the selected square again deselects it and clears its highlights (R7).
+  if (index === selectedCell && lockedDigit === null) {
+    selectedCell = null;
+    render();
+    return;
+  }
   selectedCell = index;
   if (lockedDigit !== null && state.givens[index] === 0) {
     applyDigitToCell(index, lockedDigit);
@@ -241,7 +247,7 @@ function handleDigitInput(digit) {
     render();
     return;
   }
-  if (state.givens[selectedCell] !== 0) {
+  if (selectedCell === null || state.givens[selectedCell] !== 0) {
     lockedDigit = digit;
     render();
     return;
@@ -310,6 +316,7 @@ function bindEvents() {
   });
 
   el('eraseBtn').addEventListener('click', () => {
+    if (selectedCell === null) return;
     commit(applyMove(state, { type: 'ERASE', index: selectedCell }));
   });
 
@@ -383,7 +390,14 @@ function bindEvents() {
     if (!state || state.status !== 'playing') return;
     if (e.key >= '1' && e.key <= '9') {
       handleDigitInput(Number(e.key));
+    } else if (e.key === 'Escape') {
+      selectedCell = null;
+      render();
+    } else if (selectedCell === null && e.key.startsWith('Arrow')) {
+      selectedCell = 0;
+      render();
     } else if (e.key === 'Backspace' || e.key === 'Delete') {
+      if (selectedCell === null) return;
       commit(applyMove(state, { type: 'ERASE', index: selectedCell }));
     } else if (e.key === 'n' || e.key === 'N') {
       notesMode = !notesMode;
