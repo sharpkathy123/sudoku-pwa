@@ -40,8 +40,11 @@ async function inEveryEngine(check) {
 
 async function openGame(options = {}) {
   // WebKit has no isMobile emulation; the viewport and touch settings still apply.
-  const { isMobile, ...rest } = options;
-  const context = await browser.newContext(browser === browsers.WebKit ? rest : options);
+  // standalone: open as an app installed on the Home Screen.
+  const { standalone, ...contextOptions } = options;
+  const { isMobile, ...rest } = contextOptions;
+  const context = await browser.newContext(browser === browsers.WebKit ? rest : contextOptions);
+  if (standalone) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -68,32 +71,56 @@ test('R6: In a real browser, the game works offline after the first visit (brows
   await context.close();
 }));
 
-test('R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
-  for (const [name, options] of Object.entries(SIZES)) {
+// Every size the game must fit, including small and short app windows on an
+// iPad (Stage Manager), which have the window strip at the top as well.
+const FIT_SIZES = {
+  ...SIZES,
+  'quarter iPad window': { viewport: { width: 666, height: 486 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
+  'narrow iPad window': { viewport: { width: 400, height: 700 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
+  'short wide window': { viewport: { width: 1000, height: 560 }, screen: { width: 1366, height: 1024 }, hasTouch: true, standalone: true }
+};
+
+test('R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
+  for (const [name, options] of Object.entries(FIT_SIZES)) {
     const { context, page } = await openGame(options);
-    const report = await page.evaluate(() => {
-      const fits = document.documentElement.scrollHeight <= window.innerHeight + 1;
-      const shown = [...document.querySelectorAll('button, select, a.btn-subtle')]
-        .filter((el) => el.offsetParent !== null && !el.closest('.hidden'))
-        .map((el) => ({ label: el.id || el.textContent.trim(), box: el.getBoundingClientRect() }));
-      const offScreen = shown.filter(({ box }) => box.left < 0 || box.top < 0 ||
-        box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1).map((b) => b.label);
-      const small = shown.filter(({ box }) => box.height < 43.5).map((b) => b.label + ' ' + Math.round(box.height));
-      const overlaps = [];
-      for (let i = 0; i < shown.length; i++) {
-        for (let j = i + 1; j < shown.length; j++) {
-          const a = shown[i].box, b = shown[j].box;
-          const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-          const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          if (w > 1 && h > 1) overlaps.push(shown[i].label + ' / ' + shown[j].label);
-        }
+    for (const state of ['hint closed', 'hint open']) {
+      if (state === 'hint open') {
+        await page.click('#hintBtn');
+        await page.waitForSelector('#hintCard:not(.hidden)');
       }
-      return { fits, offScreen, small, overlaps };
-    });
-    assert.ok(report.fits, name + ': the page scrolls');
-    assert.deepEqual(report.offScreen, [], name + ': buttons off screen');
-    assert.deepEqual(report.small, [], name + ': buttons shorter than 44 points');
-    assert.deepEqual(report.overlaps, [], name + ': buttons overlap');
+      const where = name + ', ' + state;
+      const report = await page.evaluate(() => {
+        const fits = document.documentElement.scrollHeight <= window.innerHeight + 1;
+        const shown = [...document.querySelectorAll('button, select, a.btn-subtle')]
+          .filter((el) => el.offsetParent !== null && !el.closest('.hidden'))
+          .map((el) => ({ label: el.id || el.textContent.trim(), box: el.getBoundingClientRect() }));
+        const board = document.getElementById('sudokuGrid').getBoundingClientRect();
+        const offScreen = [...shown, { label: 'board', box: board }].filter(({ box }) => box.left < 0 || box.top < 0 ||
+          box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1).map((b) => b.label);
+        const small = shown.filter(({ box }) => box.height < 43.5).map((b) => b.label + ' ' + Math.round(b.box.height));
+        // Every square stays inside the board, and nothing else sits on the board.
+        const spill = [...document.querySelectorAll('#sudokuGrid .cell')].filter((c) => {
+          const b = c.getBoundingClientRect();
+          return b.left < board.left - 1 || b.top < board.top - 1 || b.right > board.right + 1 || b.bottom > board.bottom + 1;
+        }).length;
+        const items = [...shown, { label: 'board', box: board }];
+        const overlaps = [];
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const a = items[i].box, b = items[j].box;
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (w > 1 && h > 1) overlaps.push(items[i].label + ' / ' + items[j].label);
+          }
+        }
+        return { fits, offScreen, small, spill, overlaps };
+      });
+      assert.ok(report.fits, where + ': the page scrolls');
+      assert.deepEqual(report.offScreen, [], where + ': off screen');
+      assert.deepEqual(report.small, [], where + ': buttons shorter than 44 points');
+      assert.equal(report.spill, 0, where + ': squares spill out of the board');
+      assert.deepEqual(report.overlaps, [], where + ': overlaps');
+    }
     await context.close();
   }
 }));
