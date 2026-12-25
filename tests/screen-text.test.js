@@ -41,7 +41,12 @@ function hintText() {
   const lines = [];
   for (const { hint } of collectHints()) {
     const { tier1, tier2, tier3, tier4Label } = hint.tiers;
-    for (const text of [hint.title, tier1, tier2, tier3, tier4Label]) {
+    // The opening about notes ("Use your notes." or the longer one with Auto
+    // Notes) depends on whether the player has notes yet, so it is its own line.
+    const parts = [hint.title, tier2, tier3, tier4Label];
+    const intro = tier1.match(/^(Use your notes\. |.*Tap Auto Notes to fill them in\. )/);
+    if (intro) parts.push(intro[1], tier1.slice(intro[1].length)); else parts.push(tier1);
+    for (const text of parts) {
       lines.push(text.replace(/\d+/g, '#').replace(/\b(row|column|box)(s?) #/gi, (m, w, s) => (w[0] === w[0].toUpperCase() ? 'Place' : 'place') + s + ' #'));
     }
   }
