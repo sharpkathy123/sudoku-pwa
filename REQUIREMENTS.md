@@ -55,7 +55,11 @@ Tests:
 ### R3. Hints teach, never mislead, and always move forward
 
 Hints follow the order a person scans a board: visual steps first, then steps
-that need notes. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
+that need notes, and each group easiest to find first. Among notes steps that
+means: a square left with one number, or a number left with one square; then
+two squares in one row, column or box showing the same two numbers; then one
+number traced across a box and a line (Pointing, then Claiming); then two
+numbers that fit only the same two squares; then an X-Wing. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
 the idea, the area, the proof, and then an Apply button that makes the move.
 Hints go by the notes on the board, not by the Notes switch, which only decides
 whether a tap writes a note or a number. Hints speak plainly to a beginner: a
@@ -79,6 +83,7 @@ Tests:
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
 - R3: Finds a Pointing Pair when it is the first step available
+- R3: Notes steps come easiest to find first: a pair before Pointing and Claiming
 - R3: Finds Claiming when it is the first step available
 - R3: Finds a Naked Pair when it is the first step available
 - R3: Finds a Hidden Pair when it is the first step available
