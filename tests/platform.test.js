@@ -99,6 +99,9 @@ test('R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)', () 
         assert.ok(ratio >= 4.5, theme + ': --' + fg + ' on --' + bg + ' is ' + ratio.toFixed(2) + ':1');
       }
     }
+    // A note holding the highlighted number: --text on --cell-match (R4).
+    const noteRatio = contrast(v('text'), v('cell-match'));
+    assert.ok(noteRatio >= 4.5, theme + ': a highlighted note is ' + noteRatio.toFixed(2) + ':1');
   }
 });
 

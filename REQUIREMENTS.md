@@ -91,12 +91,14 @@ Tests:
 Notes can be filled in for a cell, a unit or the whole board, and cleared in
 one action. Placing a digit removes it from its 20 peers' notes. Filling the
 whole board skips cells that already have notes, so the player's own removals
-stay. Every notes action can be undone.
+stay. Every notes action can be undone. Tapping a number highlights it
+everywhere on the board, in the notes as well as the filled squares.
 
 Tests:
 - R4: Auto Notes fills empty cells and keeps the player's own removals
 - R4: Clear Notes empties every note and can be undone
 - R4: Placing a digit removes it from its peers' notes
+- R4: In a real browser, tapping a number also highlights it in the notes (browser check)
 
 ### R5. Nothing is lost
 

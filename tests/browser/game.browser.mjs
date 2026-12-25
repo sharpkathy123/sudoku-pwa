@@ -115,6 +115,26 @@ test('R7: In a real browser, the number buttons are as wide as the screen allows
   }
 }));
 
+test('R4: In a real browser, tapping a number also highlights it in the notes (browser check)', async () => inEveryEngine(async () => {
+  const { context, page } = await openGame(SIZES.iPad);
+  await page.click('#autoNotesBtn');
+  await page.click('#sudokuGrid .cell.is-given');
+  const m = await page.evaluate(() => {
+    const digit = document.querySelector('#sudokuGrid .cell.is-selected').textContent.trim();
+    const notes = [...document.querySelectorAll('#sudokuGrid .note-digit')].filter((n) => n.textContent);
+    return {
+      digit,
+      matching: notes.filter((n) => n.textContent === digit).length,
+      unlit: notes.filter((n) => n.textContent === digit && !n.classList.contains('is-match')).length,
+      wronglyLit: notes.filter((n) => n.textContent !== digit && n.classList.contains('is-match')).length
+    };
+  });
+  assert.ok(m.matching > 0, 'no note holds a ' + m.digit + ' to check');
+  assert.equal(m.unlit, 0, 'notes holding the tapped ' + m.digit + ' must be highlighted');
+  assert.equal(m.wronglyLit, 0, 'only notes holding the tapped ' + m.digit + ' are highlighted');
+  await context.close();
+}));
+
 test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');

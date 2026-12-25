@@ -122,6 +122,8 @@ function renderGrid() {
         const span = document.createElement('span');
         span.className = 'note-digit';
         span.textContent = state.pencilMarks[i].includes(d) ? String(d) : '';
+        // The highlighted number shows in the notes too (R4).
+        if (selectedVal !== 0 && d === selectedVal && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
         notesBox.appendChild(span);
       }
       cell.appendChild(notesBox);
