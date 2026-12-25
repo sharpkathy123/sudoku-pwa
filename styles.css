@@ -242,10 +242,28 @@ a.btn-subtle {
 
 .controls-panel {
   width: 100%;
-  max-width: 440px;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 8px;
+}
+
+/* The hint card, tools and stamp keep their width; the number buttons use all
+   the width the screen allows, so they are as hard as possible to miss (R7). */
+.controls-panel > * {
+  width: 100%;
+  max-width: 440px;
+}
+.controls-panel > .number-pad {
+  max-width: none;
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  /* Beside the board the panel keeps its column, so the board keeps its size;
+     the number buttons fill that column. */
+  .controls-panel {
+    max-width: 440px;
+  }
 }
 
 .tool-bar {

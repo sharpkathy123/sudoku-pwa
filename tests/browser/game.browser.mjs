@@ -98,6 +98,23 @@ test('R7: In a real browser, the game fits phone, iPad and desktop screens witho
   }
 }));
 
+test('R7: In a real browser, the number buttons are as wide as the screen allows (browser check)', async () => inEveryEngine(async () => {
+  const sizes = { ...SIZES, 'iPad window': { viewport: { width: 700, height: 900 }, hasTouch: true } };
+  for (const [name, options] of Object.entries(sizes)) {
+    const { context, page } = await openGame(options);
+    const m = await page.evaluate(() => {
+      const area = document.querySelector('.play-area');
+      const pad = document.getElementById('numberPad').getBoundingClientRect();
+      const panel = document.querySelector('.controls-panel').getBoundingClientRect();
+      return { beside: getComputedStyle(area).flexDirection === 'row', pad: pad.width, area: area.clientWidth, panel: panel.width };
+    });
+    // Below the board the buttons span the whole width; beside it they fill the panel's column.
+    const room = m.beside ? m.panel : m.area;
+    assert.ok(Math.abs(m.pad - room) <= 1, name + ': the number buttons are ' + Math.round(m.pad) + ' wide, but ' + Math.round(room) + ' is free');
+    await context.close();
+  }
+}));
+
 test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');
