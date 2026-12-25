@@ -134,7 +134,9 @@ Tests:
 
 ### R7. Easy to read and safe to tap
 
-Nothing sits under the notch, the home bar or the iPad window buttons.
+Nothing sits under the notch, the home bar or the iPad window buttons. In any
+window, however small or short, the board shrinks to the room the controls
+leave, so the board, tools and numbers never overlap and nothing is cut off.
 The game interrupts, warns or advises only when it applies right now: New
 and Reset ask before discarding unfinished progress and never when there is
 nothing to lose (a fresh board or a finished puzzle), an open hint closes as
@@ -157,7 +159,7 @@ Tests:
 - R7: Buttons are at least 44 points tall and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
-- R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
+- R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, the number buttons are as wide as the screen allows (browser check)
 - R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
