@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createInitialGameState } from '../src/schemas.js';
-import { countSolutions, getNextHumanHint, getWorkingCandidates } from '../src/engine.js';
+import { countSolutions, getNextHumanHint, getWorkingCandidates, getEffectiveBoard, getRow, getCol, getBox } from '../src/engine.js';
+import { collectHints } from './hint-samples.js';
 
 // Rule for every technique test: the board must be one where the technique under
 // test is the FIRST step a player could take. Hints follow human order, so a board
@@ -38,14 +39,22 @@ function assertFirstStepIs(state, technique) {
 
 test('R3: Finds Claiming when it is the first step available', () => {
   assertFirstStepIs(
-    stateFrom('blr', '012600000040010000970400200159876324823549007764123589030000700690050038080360090'),
+    stateFrom(
+      'blr',
+      '500086304800354901043100568058001493300008157007035286085610709709840605030500802',
+      ',1279,12,279,,,,27,,,267,26,,,,,27,,29,,,,279,79,,,,26,,,27,267,,,,,,269,246,249,269,,,,,149,19,,49,,,,,,24,,,,,23,,34,,,12,,,,23,,13,,146,,146,,79,79,,14,'
+    ),
     'BOX_LINE_REDUCTION'
   );
 });
 
 test('R3: Finds a Hidden Pair when it is the first step available', () => {
   assertFirstStepIs(
-    stateFrom('hidden_pair', '670100030230060500195340860526400378983500146417638200061000020059200680842906703'),
+    stateFrom(
+      'hidden_pair',
+      '800400006400203970030006400075008004983542167040037050518729643390804700704300000',
+      ',25,1279,,1579,15,235,123,,,56,16,,158,,,,158,12,,1279,19,15789,,,128,1258,126,,,169,19,,23,239,,,,,,,,,,,126,,12,169,,,28,,289,,,,,,,,,,,,26,,156,,,12,125,,26,,,156,15,258,1289,12589'
+    ),
     'HIDDEN_PAIR'
   );
 });
@@ -70,7 +79,42 @@ test('R3: Finds a Naked Pair when it is the first step available', () => {
 
 test('R3: Finds a Pointing Pair when it is the first step available', () => {
   assertFirstStepIs(
-    stateFrom('pointing', '000400000070063000000050120600000300009005000358000004000910000921004070003002910'),
+    stateFrom('pointing', '560000800047500012010000506485001739731495628926738154070000065093050000650070080'),
     'POINTING_PAIR'
   );
+});
+
+// Notes steps come easiest to find first: two squares showing the same two
+// numbers in one row, column or box come before Pointing and Claiming, which
+// track one number across a box and a line. The owner's own board (Dec 24):
+// box 5 had 3 and 9 as the only notes in row 4, column 5 and row 5, column 5.
+test('R3: Notes steps come easiest to find first: a pair before Pointing and Claiming', () => {
+  const state = stateFrom('owner_box5', '007000000204000306000060400008000260002608001076125890005872100000540600000016050');
+  assertFirstStepIs(state, 'NAKED_PAIR');
+  const hint = getNextHumanHint(state);
+  assert.deepEqual(hint.targetCells.slice(0, 2), [31, 40], 'the pair is row 4, column 5 and row 5, column 5');
+  assert.deepEqual(hint.action.changes.map((c) => c.digit).sort(), [3, 3, 9, 9], 'it clears both 3 and 9, not only the 3');
+
+  // Across real games: whenever a later notes step is offered, no useful pair was waiting.
+  const units = [];
+  for (let n = 0; n < 9; n++) {
+    for (const pick of [getRow, getCol, getBox]) units.push([...Array(81).keys()].filter((i) => pick(i) === n));
+  }
+  const pairWaiting = (s) => {
+    const board = getEffectiveBoard(s);
+    const notes = getWorkingCandidates(s, board);
+    return units.some((unit) => {
+      const two = unit.filter((i) => board[i] === 0 && notes[i].length === 2);
+      return two.some((a, x) => two.slice(x + 1).some((b) => notes[a].join() === notes[b].join() &&
+        unit.some((o) => o !== a && o !== b && board[o] === 0 && notes[o].some((d) => notes[a].includes(d)))));
+    });
+  };
+  let later = 0;
+  for (const { hint: h, state: s } of collectHints()) {
+    if (['POINTING_PAIR', 'BOX_LINE_REDUCTION', 'HIDDEN_PAIR', 'X_WING'].includes(h.technique)) {
+      later++;
+      assert.ok(!pairWaiting(s), h.technique + ' was offered while an easier pair was waiting');
+    }
+  }
+  assert.ok(later > 0, 'no later notes step was checked');
 });

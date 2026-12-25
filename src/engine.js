@@ -685,6 +685,59 @@ function findHint(state) {
     }
   }
 
+  // Notes steps go easiest to find first (R3): a pair in one row, column or
+  // box (two squares showing the same two numbers) before Pointing and
+  // Claiming (one number across a box and a line), then hidden pairs, then X-Wing.
+  // Naked Pairs
+  for (const [unitType, unitList] of [
+    ['box', UNITS.boxes],
+    ['row', UNITS.rows],
+    ['col', UNITS.cols]
+  ]) {
+    for (let uIdx = 0; uIdx < 9; uIdx++) {
+      const unitCells = unitList[uIdx];
+      const unitLabel = (unitType === 'box' ? 'Box ' : unitType === 'row' ? 'Row ' : 'Column ') + (uIdx + 1);
+      const bivalueCells = unitCells.filter((i) => board[i] === 0 && candidates[i].length === 2);
+      for (let a = 0; a < bivalueCells.length; a++) {
+        for (let b = a + 1; b < bivalueCells.length; b++) {
+          const c1 = bivalueCells[a];
+          const c2 = bivalueCells[b];
+          const pair = candidates[c1];
+          if (pair[0] === candidates[c2][0] && pair[1] === candidates[c2][1]) {
+            const changes = [];
+            for (const other of unitCells) {
+              if (other !== c1 && other !== c2 && board[other] === 0) {
+                for (const d of pair) {
+                  if (candidates[other].includes(d)) {
+                    changes.push({ index: other, digit: d });
+                  }
+                }
+              }
+            }
+            if (changes.length > 0) {
+              const pairStr = pair[0] + ' and ' + pair[1];
+              return createHintPayload({
+                technique: 'NAKED_PAIR',
+                category: 'subset',
+                requiresNotes: true,
+                targetDigit: pair[0],
+                targetUnit: { type: unitType, index: uIdx },
+                targetCells: [c1, c2, ...changes.map((ch) => ch.index)],
+                action: { type: 'ELIMINATE_NOTES', changes },
+                tiers: {
+                  tier1: 'Find two squares in the same row, column or box whose notes show the same two numbers and nothing else.',
+                  tier2: 'Look in ' + unitLabel.toLowerCase() + ' for two squares that can only be ' + pairStr + '.',
+                  tier3: 'The squares at ' + formatCoord(c1) + ' and ' + formatCoord(c2) + ' must hold ' + pairStr + ' between them, so no other square in ' + unitLabel.toLowerCase() + ' can be ' + pairStr + '. Remove them from the other notes there.',
+                  tier4Label: 'Remove ' + pairStr + ' from ' + unitLabel.toLowerCase()
+                }
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
   for (let bIdx = 0; bIdx < 9; bIdx++) {
     for (const digit of DIGITS) {
       const spots = UNITS.boxes[bIdx].filter((i) => board[i] === 0 && candidates[i].includes(digit));
@@ -791,7 +844,7 @@ function findHint(state) {
     }
   }
 
-  // Step 7: Naked Pairs & Hidden Pairs (R3)
+  // Hidden Pairs: two numbers that fit only the same two squares (R3)
   for (const [unitType, unitList] of [
     ['box', UNITS.boxes],
     ['row', UNITS.rows],
@@ -801,45 +854,6 @@ function findHint(state) {
       const unitCells = unitList[uIdx];
       const unitLabel = (unitType === 'box' ? 'Box ' : unitType === 'row' ? 'Row ' : 'Column ') + (uIdx + 1);
 
-      // Naked Pairs
-      const bivalueCells = unitCells.filter((i) => board[i] === 0 && candidates[i].length === 2);
-      for (let a = 0; a < bivalueCells.length; a++) {
-        for (let b = a + 1; b < bivalueCells.length; b++) {
-          const c1 = bivalueCells[a];
-          const c2 = bivalueCells[b];
-          const pair = candidates[c1];
-          if (pair[0] === candidates[c2][0] && pair[1] === candidates[c2][1]) {
-            const changes = [];
-            for (const other of unitCells) {
-              if (other !== c1 && other !== c2 && board[other] === 0) {
-                for (const d of pair) {
-                  if (candidates[other].includes(d)) {
-                    changes.push({ index: other, digit: d });
-                  }
-                }
-              }
-            }
-            if (changes.length > 0) {
-              const pairStr = pair[0] + ' and ' + pair[1];
-              return createHintPayload({
-                technique: 'NAKED_PAIR',
-                category: 'subset',
-                requiresNotes: true,
-                targetDigit: pair[0],
-                targetUnit: { type: unitType, index: uIdx },
-                targetCells: [c1, c2, ...changes.map((ch) => ch.index)],
-                action: { type: 'ELIMINATE_NOTES', changes },
-                tiers: {
-                  tier1: 'Find two squares in the same row, column or box whose notes show the same two numbers and nothing else.',
-                  tier2: 'Look in ' + unitLabel.toLowerCase() + ' for two squares that can only be ' + pairStr + '.',
-                  tier3: 'The squares at ' + formatCoord(c1) + ' and ' + formatCoord(c2) + ' must hold ' + pairStr + ' between them, so no other square in ' + unitLabel.toLowerCase() + ' can be ' + pairStr + '. Remove them from the other notes there.',
-                  tier4Label: 'Remove ' + pairStr + ' from ' + unitLabel.toLowerCase()
-                }
-              });
-            }
-          }
-        }
-      }
       // Hidden Pairs
       const digitPositions = {};
       for (const d of DIGITS) {

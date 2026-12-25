@@ -33,11 +33,15 @@ function appText() {
 }
 
 // Hints, from real games, with the numbers taken out so only the wording counts.
+// Rows, columns and boxes read as one word too, so the list holds each kind of
+// hint once and doesn't shift when a hint happens to land in a column, not a row.
 function hintText() {
   const lines = [];
   for (const { hint } of collectHints()) {
     const { tier1, tier2, tier3, tier4Label } = hint.tiers;
-    for (const text of [hint.title, tier1, tier2, tier3, tier4Label]) lines.push(text.replace(/\d+/g, '#'));
+    for (const text of [hint.title, tier1, tier2, tier3, tier4Label]) {
+      lines.push(text.replace(/\d+/g, '#').replace(/\b(row|column|box)(s?) #/gi, (m, w, s) => (w[0] === w[0].toUpperCase() ? 'Place' : 'place') + s + ' #'));
+    }
   }
   return sorted(lines);
 }
