@@ -40,7 +40,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 ## Project Architecture
 
 * **CLAUDE.md** — How to work on the project: fix problems at the root, sweep for every instance, enforce the rule with a check.
-* **REQUIREMENTS.md** — Seven rules (R1 to R7) that describe the whole app, each listing the tests that check it.
+* **REQUIREMENTS.md** — Eight rules (R1 to R8) that describe the whole app, each listing the tests that check it.
 * **index.html** — Semantic ARIA grid layout, progressive hint drawer, and confirmation modals.
 * **styles.css** — Responsive 100dvh viewport styling, 3 x 3 candidate micro-grids, and themes.
 * **src/schemas.js** — Canonical state/hint contracts and runtime mathematical invariant assertions.

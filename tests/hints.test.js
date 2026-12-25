@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // tests/hints.test.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,7 @@ const SAMPLE_SOLUTION = [
   6,9,5, 4,1,7, 3,8,2
 ];
 
-test('R3: First hint uses visual scanning with four steps', () => {
+test('R3: First hint uses visual scanning with four tiers', () => {
   const state = createInitialGameState({
     puzzleId: 'sample',
     givens: SAMPLE_GIVENS,
@@ -41,7 +42,14 @@ test('R3: First hint uses visual scanning with four steps', () => {
   assert.ok(hint.tiers.tier1.length > 0, 'Tier 1 conceptual nudge must be present');
   assert.ok(hint.tiers.tier2.length > 0, 'Tier 2 region focus must be present');
   assert.ok(hint.tiers.tier3.length > 0, 'Tier 3 visual explanation must be present');
+  assert.ok(hint.tiers.tier4Label.length > 0, 'Tier 4 Apply button label must be present');
   assert.equal(hint.action.type, 'PLACE_DIGIT');
+
+  // The label the player sees must count the same four tiers.
+  const appSrc = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(appSrc, /'Tier ' \+ hintTier \+ ' of 4'/, 'Hint label must count four tiers');
+  assert.match(html, /id="hintTierLabel"[^>]*>Tier 1 of 4</, 'Default hint label must read Tier 1 of 4');
 
   // Provable correctness check: suggested digit MUST match the unique solution
   const { index, digit } = hint.action.changes[0];

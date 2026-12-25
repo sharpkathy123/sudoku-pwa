@@ -1,6 +1,6 @@
 # Sudoku Studio: Requirements
 
-Seven rules describe the whole app. Each one names the tests that check it,
+Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
 no rule, or if a listed test is missing. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
@@ -55,8 +55,10 @@ Tests:
 ### R3. Hints teach, never mislead, and always move forward
 
 Hints follow the order a person scans a board: visual steps first, then steps
-that need notes. Each hint opens in three steps (the idea, the area, the
-proof) and ends with an Apply button. Hints speak plainly to a beginner: a
+that need notes. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
+the idea, the area, the proof, and then an Apply button that makes the move.
+Hints go by the notes on the board, not by the Notes switch, which only decides
+whether a tap writes a note or a number. Hints speak plainly to a beginner: a
 step that works from notes first says what notes are and to tap Auto Notes,
 no hint uses grid jargon (cells, candidates, units, R3C4), each hint card has
 a plain title, and a technique's proper name comes only at the end of the
@@ -72,7 +74,7 @@ Test boards must be real positions where the step under test is the first one
 available, or the test checks an easier step by mistake.
 
 Tests:
-- R3: First hint uses visual scanning with four steps
+- R3: First hint uses visual scanning with four tiers
 - R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
@@ -149,6 +151,18 @@ Tests:
 - R7: In a real browser, the game fits phone, iPad and desktop screens without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
+
+### R8. Every change is one the owner asked for
+
+A change touches only what the owner asked for. The words the game shows (the
+screen, its buttons and messages, and every kind of hint) are recorded in one
+list, and the checks fail on any change to them until the list is updated on
+purpose. Every pull request says which requirements and which wording it
+changes, or says none, so the owner approves each one.
+
+Tests:
+- R8: The words the game shows match the recorded list
+- R8: A PR must list every requirement and wording change it makes (PR check)
 
 ---
 

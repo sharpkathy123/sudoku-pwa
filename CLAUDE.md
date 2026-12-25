@@ -1,5 +1,20 @@
 # Working on Sudoku Studio
 
+## Change only what was asked
+
+- Change only what the owner asked for. If anything else looks worth changing
+  (wording, labels, layout, behaviour), ask first, as its own question. Never
+  fold it into the change.
+- Before changing behaviour, read the requirement that covers it and keep to
+  it. If the ask needs a requirement to change, change its text and its tests
+  in the same PR, and say so.
+- Every word the game shows is recorded in `tests/screen-text.json`. Update it
+  (`UPDATE_SCREEN_TEXT=1 node --test tests/screen-text.test.js`) only for
+  wording the owner asked to change.
+- Every PR description has a "Requirements changed:" line and a "Wording
+  changed:" line, each listing what changed or saying none. A GitHub check
+  fails the PR otherwise.
+
 ## Fix problems at the root, always
 
 The owner wants every problem fixed at the level that prevents the whole class
@@ -16,7 +31,7 @@ of mistake, never one symptom at a time.
 
 ## How the project is checked
 
-- REQUIREMENTS.md holds seven rules (R1 to R7). Every test name starts with its
+- REQUIREMENTS.md holds eight rules (R1 to R8). Every test name starts with its
   rule number and is listed under that rule; `tests/requirements.test.js`
   fails if the two drift apart.
 - Logic checks: `node --test tests/*.test.js` (no dependencies). Tests that

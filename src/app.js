@@ -170,7 +170,7 @@ function renderHintDrawer() {
   }
   card.classList.remove('hidden');
   el('hintBadge').textContent = activeHint.title;
-  el('hintTierLabel').textContent = 'Step ' + hintTier + ' of 3';
+  el('hintTierLabel').textContent = 'Tier ' + hintTier + ' of 4';
 
   const tierText = hintTier === 1
     ? activeHint.tiers.tier1
