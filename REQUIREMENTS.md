@@ -55,8 +55,10 @@ Tests:
 ### R3. Hints teach, never mislead, and always move forward
 
 Hints follow the order a person scans a board: visual steps first, then steps
-that need notes. Each hint opens in three steps (the idea, the area, the
-proof) and ends with an Apply button. Hints speak plainly to a beginner: a
+that need notes. Each hint has four tiers, and its label counts them ("Tier 1 of 4"):
+the idea, the area, the proof, and then an Apply button that makes the move.
+Hints go by the notes on the board, not by the Notes switch, which only decides
+whether a tap writes a note or a number. Hints speak plainly to a beginner: a
 step that works from notes first says what notes are and to tap Auto Notes,
 no hint uses grid jargon (cells, candidates, units, R3C4), each hint card has
 a plain title, and a technique's proper name comes only at the end of the
@@ -72,7 +74,7 @@ Test boards must be real positions where the step under test is the first one
 available, or the test checks an easier step by mistake.
 
 Tests:
-- R3: First hint uses visual scanning with four steps
+- R3: First hint uses visual scanning with four tiers
 - R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
