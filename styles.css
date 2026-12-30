@@ -67,6 +67,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* R7: when room is short, app.js lowers this so the buttons, text and hint
+   shrink along with the board. 1 is full size. */
+:root {
+  --ui-scale: 1;
+}
+
 html, body {
   height: 100dvh;
   overflow: hidden;
@@ -89,7 +95,7 @@ html, body {
     max(12px, env(safe-area-inset-right))
     max(10px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
 }
 
 .top-bar {
@@ -97,8 +103,8 @@ html, body {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  min-height: 44px;
+  gap: calc(6px * var(--ui-scale));
+  min-height: calc(44px * var(--ui-scale));
 }
 
 .session-controls, .status-metrics {
@@ -109,13 +115,19 @@ html, body {
 
 select, button, a.btn-subtle {
   font: inherit;
-  min-height: 44px;
+  font-size: max(12px, calc(1rem * var(--ui-scale)));
+  min-height: calc(44px * var(--ui-scale));
   border-radius: 8px;
   border: 1px solid var(--border-thin);
   background: var(--surface);
   color: var(--text);
-  padding: 0 10px;
+  padding: 0 calc(10px * var(--ui-scale));
   cursor: pointer;
+}
+
+/* Below 16px, iPhones zoom the whole page when a menu is tapped. */
+select {
+  font-size: 1rem;
 }
 
 button:focus-visible, select:focus-visible, a.btn-subtle:focus-visible, .cell:focus-visible {
@@ -130,7 +142,7 @@ a.btn-subtle {
 }
 
 .metric {
-  font-size: 0.9rem;
+  font-size: max(11px, calc(0.9rem * var(--ui-scale)));
   font-weight: 600;
   padding: 0 4px;
 }
@@ -142,7 +154,7 @@ a.btn-subtle {
   align-items: center;
   justify-content: space-between;
   min-height: 0;
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
 }
 
 @media (min-width: 768px) and (orientation: landscape) {
@@ -281,7 +293,7 @@ a.btn-subtle {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
 }
 
 /* The hint card, tools and stamp keep their width; the number buttons use all
@@ -292,6 +304,10 @@ a.btn-subtle {
 }
 .controls-panel > .number-pad {
   max-width: none;
+}
+/* When things shrink, the hint widens into any spare room, so it needs fewer lines. */
+.controls-panel > .hint-card {
+  max-width: calc(440px + (1 - var(--ui-scale)) * 1000px);
 }
 
 @media (min-width: 768px) and (orientation: landscape) {
@@ -313,7 +329,7 @@ a.btn-subtle {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 0.72rem;
+  font-size: max(10px, calc(0.72rem * var(--ui-scale)));
   font-weight: 600;
   padding: 2px;
   text-align: center;
@@ -362,9 +378,9 @@ a.btn-subtle {
 }
 
 .notes-badge {
-  font-size: 0.65rem;
+  font-size: max(9px, calc(0.65rem * var(--ui-scale)));
   font-weight: 800;
-  padding: 1px 4px;
+  padding: calc(1px * var(--ui-scale)) 4px;
   border-radius: 4px;
   background: rgba(128, 128, 128, 0.25);
 }
@@ -387,9 +403,10 @@ a.btn-subtle {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 48px;
-  padding: 2px;
-  font-size: 1.25rem;
+  min-height: calc(48px * var(--ui-scale));
+  padding: calc(2px * var(--ui-scale)) 2px;
+  line-height: 1.15;
+  font-size: calc(1.25rem * var(--ui-scale));
   font-weight: 700;
 }
 
@@ -406,7 +423,7 @@ a.btn-subtle {
 }
 
 .num-rem {
-  font-size: 0.65rem;
+  font-size: max(9px, calc(0.65rem * var(--ui-scale)));
   font-weight: 500;
   opacity: 0.8;
 }
@@ -416,10 +433,10 @@ a.btn-subtle {
   background: var(--surface);
   border: 2px solid var(--accent);
   border-radius: 10px;
-  padding: 8px 10px;
+  padding: calc(8px * var(--ui-scale)) 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--ui-scale));
 }
 
 .hint-header {
@@ -432,19 +449,19 @@ a.btn-subtle {
 .hint-badge {
   background: var(--accent);
   color: var(--accent-text);
-  font-size: 0.72rem;
+  font-size: max(10px, calc(0.72rem * var(--ui-scale)));
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
 .hint-tier {
-  font-size: 0.78rem;
+  font-size: max(10px, calc(0.78rem * var(--ui-scale)));
   color: var(--text-muted);
 }
 
 .hint-text {
-  font-size: 0.88rem;
+  font-size: max(11px, calc(0.88rem * var(--ui-scale)));
   line-height: 1.35;
 }
 
@@ -476,12 +493,16 @@ a.btn-subtle {
 
 .btn-icon {
   /* At least 44 points, like every other button (R7). */
-  min-height: 44px;
-  min-width: 44px;
+  min-height: calc(44px * var(--ui-scale));
+  min-width: calc(44px * var(--ui-scale));
   padding: 0;
 }
 
 /* Overlays & Confirmation Modal */
+/* These cover the game, so they have room to stay full size (R7). */
+.overlay, .modal-backdrop {
+  --ui-scale: 1;
+}
 .overlay, .modal-backdrop {
   position: absolute;
   inset: 0;
@@ -567,7 +588,7 @@ a.btn-subtle {
 /* R6: when the loaded copy of the app was published. */
 .build-info {
   margin: 0;
-  font-size: 11px;
+  font-size: max(9px, calc(11px * var(--ui-scale)));
   text-align: center;
   color: var(--text-muted, var(--text));
   opacity: 0.75;

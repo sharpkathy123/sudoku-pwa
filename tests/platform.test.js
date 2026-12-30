@@ -66,10 +66,12 @@ test('R7: New and Reset ask before discarding progress (code check)', () => {
   assert.match(reset, /confirmIfProgress\(/, 'Reset must ask first when there is progress to lose');
 });
 
-test('R7: Buttons are at least 44 points tall and zoom is allowed (code check)', () => {
+test('R7: Buttons are at least 44 points tall at full size and zoom is allowed (code check)', () => {
   const css = read('styles.css');
   const rule = css.slice(css.indexOf('select, button'), css.indexOf('}', css.indexOf('select, button')));
-  assert.match(rule, /min-height: 44px/);
+  assert.match(rule, /min-height: calc\(44px \* var\(--ui-scale\)\)/);
+  assert.match(css, /--ui-scale: 1;/, 'full size is the normal size');
+  assert.match(read('src/app.js'), /const MIN_UI_SCALE = 0\.7;/, 'buttons never shrink below 70%, about 31 points');
   const viewport = read('index.html').match(/name="viewport" content="([^"]+)"/)[1];
   assert.doesNotMatch(viewport, /user-scalable=no|maximum-scale=1/, 'pinch-to-zoom must stay allowed');
 });

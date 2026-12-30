@@ -115,7 +115,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         const board = document.getElementById('sudokuGrid').getBoundingClientRect();
         const offScreen = [...shown, { label: 'board', box: board }].filter(({ box }) => box.left < 0 || box.top < 0 ||
           box.right > window.innerWidth + 1 || box.bottom > window.innerHeight + 1).map((b) => b.label);
-        const small = shown.filter(({ box }) => box.height < 43.5).map((b) => b.label + ' ' + Math.round(b.box.height));
+        const small = shown.filter(({ box }) => box.height < 30).map((b) => b.label + ' ' + Math.round(b.box.height));
         // Every square stays inside the board, and nothing else sits on the board.
         const spill = [...document.querySelectorAll('#sudokuGrid .cell')].filter((c) => {
           const b = c.getBoundingClientRect();
@@ -135,10 +135,53 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
-      assert.deepEqual(report.small, [], where + ': buttons shorter than 44 points');
+      assert.deepEqual(report.small, [], where + ': buttons shorter than 30 points');
       assert.equal(report.spill, 0, where + ': squares spill out of the board');
       assert.deepEqual(report.overlaps, [], where + ': overlaps');
     }
+    await context.close();
+  }
+}));
+
+test('R7: In a real browser, the board, buttons and hint shrink together, even with the longest hint (browser check)', async () => inEveryEngine(async () => {
+  const LONGEST = "Along that chain of pairs, the squares take turns: one is 5, the next is not. The squares at row 1, column 2 and row 7, column 8 take opposite turns, so one of them is 5. The square at row 1, column 8 shares a row, column or box with both, so it can't be 5. Remove 5 from it. This is called Coloring, or a simple color chain.";
+  const sizes = { ...FIT_SIZES, 'phone inside another app': { viewport: { width: 390, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 } };
+  for (const [name, options] of Object.entries(sizes)) {
+    const { context, page } = await openGame(options);
+    const measure = async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+      return page.evaluate(() => {
+        const size = (sel) => document.querySelector(sel).getBoundingClientRect();
+        const wide = window.innerWidth >= 768;
+        const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), size('.board-space').width);
+        return {
+          board: size('#sudokuGrid').width / full,
+          button: size('#eraseBtn').height / 44,
+          inside: size('#buildInfo').bottom <= window.innerHeight + 1 && size('.controls-panel').top >= size('.top-bar').bottom - 1
+        };
+      });
+    };
+    const check = async (state) => {
+      const m = await measure();
+      const where = name + ', ' + state + ': ' + JSON.stringify(m);
+      assert.ok(m.inside, where + ' the controls must fit the window');
+      // Together, until the buttons reach their smallest size; even then the board stays usable.
+      if (m.button > 0.72) assert.ok(m.board >= m.button - 0.03, where + ' the board shrank more than the buttons');
+      else assert.ok(m.board >= 0.5, where + ' the board is too small');
+    };
+    await check('nothing open');
+    await page.click('#coachBtn');
+    await check('Coach');
+    await page.click('#hintBtn');
+    await check('hint');
+    await page.click('#nextTierBtn');
+    await page.click('#nextTierBtn');
+    await page.evaluate((t) => { document.getElementById('hintText').textContent = t; }, LONGEST);
+    await check('longest hint');
+    // Closing everything brings back the size it started with.
+    await page.click('#closeHintBtn');
+    await page.click('#coachBtn');
+    await check('closed again');
     await context.close();
   }
 }));

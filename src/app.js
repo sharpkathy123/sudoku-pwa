@@ -277,6 +277,31 @@ function closeSteps() {
   el('coachStepsBtn').focus();
 }
 
+// R7: when room is short, everything shrinks together. The board already takes
+// whatever room the controls leave, so this finds the largest size for the
+// controls at which the board has shrunk no more than they have.
+const MIN_UI_SCALE = 0.7;
+let fittedFor = '';
+function fitControls(force = false) {
+  // Only the window and the hint card change how much room there is.
+  const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
+    el('nextTierBtn').className, el('fillNotesBtn').className].join('|');
+  if (!force && now === fittedFor) return;
+  fittedFor = now;
+  const root = document.documentElement;
+  const wide = window.innerWidth >= 768;
+  for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
+    root.style.setProperty('--ui-scale', String(percent / 100));
+    const space = document.querySelector('.board-space');
+    const panel = document.querySelector('.controls-panel');
+    // The board's size with height to spare (the limits in styles.css).
+    const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
+    const board = el('sudokuGrid').offsetWidth;
+    const area = document.querySelector('.play-area');
+    if (board >= full * percent / 100 - 1 && panel.offsetHeight <= area.clientHeight) return;
+  }
+}
+
 function render() {
   if (!state) return;
   // R7: Deselect is offered only when something is selected.
@@ -299,6 +324,7 @@ function render() {
   renderGrid();
   renderNumberPad();
   renderHintDrawer();
+  fitControls();
 }
 
 // R7: every change to the board or notes goes through here. An open hint
@@ -556,6 +582,7 @@ function init() {
   coachOn = localStorage.getItem(COACH_KEY) === 'on';
 
   bindEvents();
+  window.addEventListener('resize', () => fitControls(true));
 
   const restored = hydrateState(localStorage.getItem(STORAGE_KEY));
   if (restored && restored.status !== 'won') {

@@ -157,8 +157,9 @@ Tests:
 ### R7. Easy to read and safe to tap
 
 Nothing sits under the notch, the home bar or the iPad window buttons. In any
-window, however small or short, the board shrinks to the room the controls
-leave, so the board, tools and numbers never overlap and nothing is cut off.
+window, however small or short, everything shrinks together to fit: the board
+never shrinks more than the buttons and text do, until they reach 70% of full
+size, so the board, tools and numbers never overlap and nothing is cut off.
 The game interrupts, warns or advises only when it applies right now: New
 and Reset ask before discarding unfinished progress and never when there is
 nothing to lose (a fresh board or a finished puzzle), choosing a level does
@@ -167,7 +168,8 @@ soon as the board or notes change (and the Coach, if on, shows the new step), an
 Notes) shows only when it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every
-button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
+button is at least 44 points tall when there is room, and never under 30 when
+everything has shrunk, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. A game starts with no square
 selected; tapping the selected square again, or pressing Escape, deselects it
 and clears its highlights. A Deselect button clears the selected square and the
@@ -183,7 +185,8 @@ Tests:
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: In a real browser, the keyboard can play the game (browser check)
 - R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)
-- R7: Buttons are at least 44 points tall and zoom is allowed (code check)
+- R7: Buttons are at least 44 points tall at full size and zoom is allowed (code check)
+- R7: In a real browser, the board, buttons and hint shrink together, even with the longest hint (browser check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
 - R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)
