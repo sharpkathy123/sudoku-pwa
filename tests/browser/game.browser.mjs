@@ -75,6 +75,8 @@ test('R6: In a real browser, the game works offline after the first visit (brows
 // iPad (Stage Manager), which have the window strip at the top as well.
 const FIT_SIZES = {
   ...SIZES,
+  // Small enough, with a hint open, that notes at Safari's smallest text size once outgrew their squares.
+  'smallest phone': { viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   'small phone': { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   'phone inside another app': { viewport: { width: 390, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
   'squarish window': { viewport: { width: 580, height: 580 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
