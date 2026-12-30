@@ -93,11 +93,20 @@ function resetCurrentGame() {
   render();
 }
 
+// How many of a number are still to be placed. A finished number (0 left) can
+// be highlighted but never placed.
+function remainingOf(digit) {
+  const board = getEffectiveBoard(state);
+  return Math.max(0, 9 - board.filter((v, i) => v === digit && state.solution[i] === digit).length);
+}
+
 function renderGrid() {
   const grid = el('sudokuGrid');
   grid.innerHTML = '';
   const board = getEffectiveBoard(state);
-  const selectedVal = selectedCell === null ? 0 : board[selectedCell];
+  // The number to highlight: the one in the selected square, or else the number
+  // button that is on (R4).
+  const litDigit = (selectedCell === null ? 0 : board[selectedCell]) || lockedDigit || 0;
   const peers = selectedCell === null ? new Set() : getPeers(selectedCell);
   const hintCells = activeHint && hintTier >= 3 ? new Set(activeHint.targetCells) : new Set();
 
@@ -115,7 +124,7 @@ function renderGrid() {
     const isError = !isGiven && val !== 0 && val !== state.solution[i];
 
     if (peers.has(i)) cell.classList.add('is-peer');
-    if (selectedVal !== 0 && val === selectedVal) cell.classList.add('is-match');
+    if (litDigit !== 0 && val === litDigit) cell.classList.add('is-match');
     if (i === selectedCell) cell.classList.add('is-selected');
     if (hintCells.has(i)) cell.classList.add('is-hint');
     if (isError) cell.classList.add('is-error');
@@ -132,7 +141,7 @@ function renderGrid() {
         span.className = 'note-digit';
         span.textContent = state.pencilMarks[i].includes(d) ? String(d) : '';
         // The highlighted number shows in the notes too (R4).
-        if (selectedVal !== 0 && d === selectedVal && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
+        if (d === litDigit && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
         notesBox.appendChild(span);
       }
       cell.appendChild(notesBox);
@@ -149,11 +158,9 @@ function renderGrid() {
 function renderNumberPad() {
   const pad = el('numberPad');
   pad.innerHTML = '';
-  const board = getEffectiveBoard(state);
 
   for (const d of DIGITS) {
-    const validCount = board.filter((v, idx) => v === d && state.solution[idx] === d).length;
-    const remaining = Math.max(0, 9 - validCount);
+    const remaining = remainingOf(d);
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -169,7 +176,11 @@ function renderNumberPad() {
 
     btn.appendChild(digitSpan);
     btn.appendChild(remSpan);
-    btn.addEventListener('click', () => handleDigitInput(d));
+    btn.addEventListener('click', () => {
+      // With a square ready to fill, a finished number's button does nothing.
+      if (remaining === 0 && selectedCell !== null && state.givens[selectedCell] === 0 && lockedDigit !== d) return;
+      handleDigitInput(d);
+    });
     pad.appendChild(btn);
   }
 }
@@ -306,13 +317,14 @@ function commit(nextState, { keepHint = false } = {}) {
 
 function handleCellTap(index) {
   // Tapping the selected square again deselects it and clears its highlights (R7).
-  if (index === selectedCell && lockedDigit === null) {
+  const placing = lockedDigit !== null && remainingOf(lockedDigit) > 0;
+  if (index === selectedCell && !placing) {
     selectedCell = null;
     render();
     return;
   }
   selectedCell = index;
-  if (lockedDigit !== null && state.givens[index] === 0) {
+  if (placing && state.givens[index] === 0) {
     applyDigitToCell(index, lockedDigit);
   } else {
     render();

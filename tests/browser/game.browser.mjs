@@ -180,6 +180,47 @@ test('R4: In a real browser, tapping a number also highlights it in the notes (b
   await context.close();
 }));
 
+test('R4: In a real browser, tapping a number button with no square selected highlights that number, and a finished number is never placed (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.phone);
+  const look = (digit) => page.evaluate((d) => {
+    const all = [...document.querySelectorAll('#sudokuGrid .cell.is-given, #sudokuGrid .cell.is-entry, #sudokuGrid .note-digit')].filter((e) => e.textContent.trim());
+    const lit = all.filter((e) => e.classList.contains('is-match'));
+    return { all: all.filter((e) => e.textContent.trim() === d).length, lit: lit.length, wrong: lit.filter((e) => e.textContent.trim() !== d).length };
+  }, digit);
+  const check = async (digit, why) => {
+    const m = await look(digit);
+    assert.ok(m.all > 0 && m.lit === m.all && m.wrong === 0, why + ': ' + JSON.stringify(m));
+  };
+  await page.click('#autoNotesBtn');
+  const button = page.locator('#numberPad .num-btn:not(.is-complete)').first();
+  const digit = (await button.locator('span').first().textContent()).trim();
+  await button.click();
+  await check(digit, 'every ' + digit + ' lights up');
+  await button.click();
+  assert.equal((await look(digit)).lit, 0, 'tapping the button again clears it');
+  // Play on hints until a number is finished, then tap that number.
+  const done = page.locator('#numberPad .num-btn.is-complete').first();
+  for (let i = 0; i < 300 && !(await done.count()); i++) {
+    await page.click('#hintBtn');
+    await page.click('#nextTierBtn');
+    await page.click('#nextTierBtn');
+    await page.click('#applyHintBtn');
+  }
+  const finished = (await done.locator('span').first().textContent()).trim();
+  await done.click();
+  await check(finished, 'a finished ' + finished + ' lights up');
+  const empty = page.locator('#sudokuGrid > .cell:not(.is-given):not(.is-entry)').first();
+  const before = await empty.getAttribute('aria-label');
+  await empty.click();
+  assert.equal(await empty.getAttribute('aria-label'), before, 'a finished number is not placed');
+  await page.click('#deselectBtn');
+  await empty.click();
+  await done.click();
+  assert.equal(await empty.getAttribute('aria-label'), before, 'nor placed in a square already selected');
+  assert.deepEqual(errors, []);
+  await context.close();
+}));
+
 test('R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)', async () => inEveryEngine(async () => {
   const { context, page, errors } = await openGame(SIZES.iPad);
   const highlights = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match').length);
