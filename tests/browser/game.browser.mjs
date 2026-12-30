@@ -76,19 +76,32 @@ test('R6: In a real browser, the game works offline after the first visit (brows
 const FIT_SIZES = {
   ...SIZES,
   'small phone': { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  'phone inside another app': { viewport: { width: 390, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
   'quarter iPad window': { viewport: { width: 666, height: 486 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'narrow iPad window': { viewport: { width: 400, height: 700 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'short wide window': { viewport: { width: 1000, height: 560 }, screen: { width: 1366, height: 1024 }, hasTouch: true, standalone: true }
 };
 
+// The longest text a hint can show.
+const LONGEST = "Along that chain of pairs, the squares take turns: one is 5, the next is not. The squares at row 1, column 2 and row 7, column 8 take opposite turns, so one of them is 5. The square at row 1, column 8 shares a row, column or box with both, so it can't be 5. Remove 5 from it. This is called Coloring, or a simple color chain.";
+
 test('R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
   for (const [name, options] of Object.entries(FIT_SIZES)) {
     const { context, page } = await openGame(options);
-    for (const state of ['hint closed', 'hint open', 'Coach open', 'Coach list open']) {
+    for (const state of ['hint closed', 'hint open', 'longest hint', 'Coach open', 'Coach list open', 'closed again']) {
       if (state === 'hint open') {
         await page.click('#hintBtn');
         await page.waitForSelector('#hintCard:not(.hidden)');
       }
+      if (state === 'longest hint') {
+        await page.click('#nextTierBtn');
+        await page.click('#nextTierBtn');
+        await page.evaluate((text) => {
+          document.getElementById('hintText').textContent = text;
+          window.dispatchEvent(new Event('resize'));
+        }, LONGEST);
+      }
+      if (state === 'closed again') await page.click('#coachBtn');
       if (state === 'Coach open') {
         await page.click('#closeHintBtn');
         await page.click('#coachBtn');
@@ -131,57 +144,25 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
             if (w > 1 && h > 1) overlaps.push(items[i].label + ' / ' + items[j].label);
           }
         }
-        return { fits, offScreen, small, spill, overlaps };
+        // How far the board and the buttons have shrunk from full size.
+        const wide = window.innerWidth >= 768;
+        const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54),
+          document.querySelector('.board-space').clientWidth);
+        const shrunk = { board: board.width / full, button: document.getElementById('eraseBtn').getBoundingClientRect().height / 44 };
+        const inside = document.getElementById('buildInfo').getBoundingClientRect().bottom <= window.innerHeight + 1;
+        return { fits, offScreen, small, spill, overlaps, shrunk, inside };
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
       assert.deepEqual(report.small, [], where + ': buttons shorter than 30 points');
       assert.equal(report.spill, 0, where + ': squares spill out of the board');
       assert.deepEqual(report.overlaps, [], where + ': overlaps');
+      assert.ok(report.inside, where + ': the controls run past the bottom');
+      // Everything shrinks together until the buttons reach their smallest size; even then the board stays usable.
+      const { board, button } = report.shrunk;
+      if (button > 0.72) assert.ok(board >= button - 0.03, where + ': the board shrank more than the buttons: ' + JSON.stringify(report.shrunk));
+      else assert.ok(board >= 0.5, where + ': the board is too small: ' + JSON.stringify(report.shrunk));
     }
-    await context.close();
-  }
-}));
-
-test('R7: In a real browser, the board, buttons and hint shrink together, even with the longest hint (browser check)', async () => inEveryEngine(async () => {
-  const LONGEST = "Along that chain of pairs, the squares take turns: one is 5, the next is not. The squares at row 1, column 2 and row 7, column 8 take opposite turns, so one of them is 5. The square at row 1, column 8 shares a row, column or box with both, so it can't be 5. Remove 5 from it. This is called Coloring, or a simple color chain.";
-  const sizes = { ...FIT_SIZES, 'phone inside another app': { viewport: { width: 390, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 } };
-  for (const [name, options] of Object.entries(sizes)) {
-    const { context, page } = await openGame(options);
-    const measure = async () => {
-      await page.evaluate(() => window.dispatchEvent(new Event('resize')));
-      return page.evaluate(() => {
-        const size = (sel) => document.querySelector(sel).getBoundingClientRect();
-        const wide = window.innerWidth >= 768;
-        const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), size('.board-space').width);
-        return {
-          board: size('#sudokuGrid').width / full,
-          button: size('#eraseBtn').height / 44,
-          inside: size('#buildInfo').bottom <= window.innerHeight + 1 && size('.controls-panel').top >= size('.top-bar').bottom - 1
-        };
-      });
-    };
-    const check = async (state) => {
-      const m = await measure();
-      const where = name + ', ' + state + ': ' + JSON.stringify(m);
-      assert.ok(m.inside, where + ' the controls must fit the window');
-      // Together, until the buttons reach their smallest size; even then the board stays usable.
-      if (m.button > 0.72) assert.ok(m.board >= m.button - 0.03, where + ' the board shrank more than the buttons');
-      else assert.ok(m.board >= 0.5, where + ' the board is too small');
-    };
-    await check('nothing open');
-    await page.click('#coachBtn');
-    await check('Coach');
-    await page.click('#hintBtn');
-    await check('hint');
-    await page.click('#nextTierBtn');
-    await page.click('#nextTierBtn');
-    await page.evaluate((t) => { document.getElementById('hintText').textContent = t; }, LONGEST);
-    await check('longest hint');
-    // Closing everything brings back the size it started with.
-    await page.click('#closeHintBtn');
-    await page.click('#coachBtn');
-    await check('closed again');
     await context.close();
   }
 }));
@@ -203,7 +184,7 @@ test('R7: In a real browser, the number buttons are as wide as the screen allows
   }
 }));
 
-test('R4: In a real browser, tapping a number also highlights it in the notes (browser check)', async () => inEveryEngine(async () => {
+test('R4: In a real browser, tapping a number, on the board or on its button, also highlights it in the notes (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#autoNotesBtn');
   await page.click('#sudokuGrid .cell.is-given');
@@ -221,50 +202,49 @@ test('R4: In a real browser, tapping a number also highlights it in the notes (b
   assert.equal(m.unlit, 0, 'notes holding the tapped ' + m.digit + ' must be highlighted');
   assert.equal(m.wronglyLit, 0, 'only notes holding the tapped ' + m.digit + ' are highlighted');
   await context.close();
-}));
-
-test('R4: In a real browser, tapping a number button with no square selected highlights that number, and a finished number is never placed (browser check)', async () => inEveryEngine(async () => {
-  const { context, page, errors } = await openGame(SIZES.phone);
-  const look = (digit) => page.evaluate((d) => {
-    const all = [...document.querySelectorAll('#sudokuGrid .cell.is-given, #sudokuGrid .cell.is-entry, #sudokuGrid .note-digit')].filter((e) => e.textContent.trim());
-    const lit = all.filter((e) => e.classList.contains('is-match'));
-    return { all: all.filter((e) => e.textContent.trim() === d).length, lit: lit.length, wrong: lit.filter((e) => e.textContent.trim() !== d).length };
-  }, digit);
-  const check = async (digit, why) => {
-    const m = await look(digit);
-    assert.ok(m.all > 0 && m.lit === m.all && m.wrong === 0, why + ': ' + JSON.stringify(m));
-  };
-  await page.click('#autoNotesBtn');
-  const button = page.locator('#numberPad .num-btn:not(.is-complete)').first();
-  const digit = (await button.locator('span').first().textContent()).trim();
-  await button.click();
-  await check(digit, 'every ' + digit + ' lights up');
-  await button.click();
-  assert.equal((await look(digit)).lit, 0, 'tapping the button again clears it');
-  // Play on hints until a number is finished, then tap that number.
-  const done = page.locator('#numberPad .num-btn.is-complete').first();
-  for (let i = 0; i < 300 && !(await done.count()); i++) {
-    await page.click('#hintBtn');
-    await page.click('#nextTierBtn');
-    await page.click('#nextTierBtn');
-    await page.click('#applyHintBtn');
+  {
+    const { context, page, errors } = await openGame(SIZES.phone);
+    const look = (digit) => page.evaluate((d) => {
+      const all = [...document.querySelectorAll('#sudokuGrid .cell.is-given, #sudokuGrid .cell.is-entry, #sudokuGrid .note-digit')].filter((e) => e.textContent.trim());
+      const lit = all.filter((e) => e.classList.contains('is-match'));
+      return { all: all.filter((e) => e.textContent.trim() === d).length, lit: lit.length, wrong: lit.filter((e) => e.textContent.trim() !== d).length };
+    }, digit);
+    const check = async (digit, why) => {
+      const m = await look(digit);
+      assert.ok(m.all > 0 && m.lit === m.all && m.wrong === 0, why + ': ' + JSON.stringify(m));
+    };
+    await page.click('#autoNotesBtn');
+    const button = page.locator('#numberPad .num-btn:not(.is-complete)').first();
+    const digit = (await button.locator('span').first().textContent()).trim();
+    await button.click();
+    await check(digit, 'every ' + digit + ' lights up');
+    await button.click();
+    assert.equal((await look(digit)).lit, 0, 'tapping the button again clears it');
+    // Play on hints until a number is finished, then tap that number.
+    const done = page.locator('#numberPad .num-btn.is-complete').first();
+    for (let i = 0; i < 300 && !(await done.count()); i++) {
+      await page.click('#hintBtn');
+      await page.click('#nextTierBtn');
+      await page.click('#nextTierBtn');
+      await page.click('#applyHintBtn');
+    }
+    const finished = (await done.locator('span').first().textContent()).trim();
+    await done.click();
+    await check(finished, 'a finished ' + finished + ' lights up');
+    const empty = page.locator('#sudokuGrid > .cell:not(.is-given):not(.is-entry)').first();
+    const before = await empty.getAttribute('aria-label');
+    await empty.click();
+    assert.equal(await empty.getAttribute('aria-label'), before, 'a finished number is not placed');
+    await page.click('#deselectBtn');
+    await empty.click();
+    await done.click();
+    assert.equal(await empty.getAttribute('aria-label'), before, 'nor placed in a square already selected');
+    assert.deepEqual(errors, []);
+    await context.close();
   }
-  const finished = (await done.locator('span').first().textContent()).trim();
-  await done.click();
-  await check(finished, 'a finished ' + finished + ' lights up');
-  const empty = page.locator('#sudokuGrid > .cell:not(.is-given):not(.is-entry)').first();
-  const before = await empty.getAttribute('aria-label');
-  await empty.click();
-  assert.equal(await empty.getAttribute('aria-label'), before, 'a finished number is not placed');
-  await page.click('#deselectBtn');
-  await empty.click();
-  await done.click();
-  assert.equal(await empty.getAttribute('aria-label'), before, 'nor placed in a square already selected');
-  assert.deepEqual(errors, []);
-  await context.close();
 }));
 
-test('R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)', async () => inEveryEngine(async () => {
+test('R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection (browser check)', async () => inEveryEngine(async () => {
   const { context, page, errors } = await openGame(SIZES.iPad);
   const highlights = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match').length);
   const square = '#sudokuGrid .cell.is-given';
@@ -285,9 +265,28 @@ test('R7: In a real browser, tapping the selected square again or pressing Escap
   assert.ok(await highlights() > 0, 'an arrow key selects a square again');
   assert.deepEqual(errors, []);
   await context.close();
+  {
+    const { context, page, errors } = await openGame(SIZES.phone);
+    const lit = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match, .num-btn.is-locked').length);
+    assert.ok(await page.isDisabled('#deselectBtn'), 'nothing is selected at the start');
+    for (const pick of ['#sudokuGrid .cell.is-given', '#numberPad .num-btn:not(.is-complete)']) {
+      await page.click(pick);
+      assert.ok(await lit() > 0, pick + ' is selected');
+      await page.click('#deselectBtn');
+      assert.equal(await lit(), 0, 'Deselect clears ' + pick);
+      assert.ok(await page.isDisabled('#deselectBtn'));
+    }
+    // A square and a number together.
+    await page.click('#sudokuGrid .cell.is-given');
+    await page.click('#numberPad .num-btn:not(.is-complete)');
+    await page.click('#deselectBtn');
+    assert.equal(await lit(), 0, 'Deselect clears both at once');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
 }));
 
-test('R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
+test('R7: In a real browser, pausing hides the numbers, and New or choosing a level asks first only when there is progress (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#pauseBtn');
   const hidden = await page.evaluate(() =>
@@ -304,51 +303,30 @@ test('R7: In a real browser, pausing hides the numbers and New asks first only w
   assert.ok(await page.isVisible('#confirmModal'), 'New must ask before discarding progress');
   await page.click('#confirmCancelBtn');
   await context.close();
-}));
-
-test('R7: In a real browser, choosing a level does what New does, and keeping the game keeps its level (browser check)', async () => inEveryEngine(async () => {
-  const { context, page, errors } = await openGame(SIZES.phone);
-  const clues = () => page.evaluate(() => [...document.querySelectorAll('#sudokuGrid > .cell')].map((c) => c.classList.contains('is-given') ? c.textContent : '.').join(''));
-  const level = () => page.inputValue('#difficultySelect');
-  const first = await clues();
-  await page.selectOption('#difficultySelect', 'easy');
-  assert.ok(!(await page.isVisible('#confirmModal')), 'no question when there is nothing to lose');
-  const second = await clues();
-  assert.notEqual(second, first, 'choosing a level starts a new game');
-  assert.equal(await level(), 'easy');
-  await page.click('#sudokuGrid > .cell:not(.is-given)');
-  await page.keyboard.press('1');
-  await page.selectOption('#difficultySelect', 'expert');
-  assert.ok(await page.isVisible('#confirmModal'), 'it asks before discarding progress');
-  await page.click('#confirmCancelBtn');
-  assert.equal(await clues(), second, 'Cancel keeps the game');
-  assert.equal(await level(), 'easy', 'and the menu shows the level being played');
-  await page.selectOption('#difficultySelect', 'expert');
-  await page.click('#confirmOkBtn');
-  assert.notEqual(await clues(), second, 'Confirm starts the new game');
-  assert.equal(await level(), 'expert');
-  assert.deepEqual(errors, []);
-  await context.close();
-}));
-
-test('R7: In a real browser, Deselect clears the selected square and number, and is offered only when something is selected (browser check)', async () => inEveryEngine(async () => {
-  const { context, page, errors } = await openGame(SIZES.phone);
-  const lit = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match, .num-btn.is-locked').length);
-  assert.ok(await page.isDisabled('#deselectBtn'), 'nothing is selected at the start');
-  for (const pick of ['#sudokuGrid .cell.is-given', '#numberPad .num-btn:not(.is-complete)']) {
-    await page.click(pick);
-    assert.ok(await lit() > 0, pick + ' is selected');
-    await page.click('#deselectBtn');
-    assert.equal(await lit(), 0, 'Deselect clears ' + pick);
-    assert.ok(await page.isDisabled('#deselectBtn'));
+  {
+    const { context, page, errors } = await openGame(SIZES.phone);
+    const clues = () => page.evaluate(() => [...document.querySelectorAll('#sudokuGrid > .cell')].map((c) => c.classList.contains('is-given') ? c.textContent : '.').join(''));
+    const level = () => page.inputValue('#difficultySelect');
+    const first = await clues();
+    await page.selectOption('#difficultySelect', 'easy');
+    assert.ok(!(await page.isVisible('#confirmModal')), 'no question when there is nothing to lose');
+    const second = await clues();
+    assert.notEqual(second, first, 'choosing a level starts a new game');
+    assert.equal(await level(), 'easy');
+    await page.click('#sudokuGrid > .cell:not(.is-given)');
+    await page.keyboard.press('1');
+    await page.selectOption('#difficultySelect', 'expert');
+    assert.ok(await page.isVisible('#confirmModal'), 'it asks before discarding progress');
+    await page.click('#confirmCancelBtn');
+    assert.equal(await clues(), second, 'Cancel keeps the game');
+    assert.equal(await level(), 'easy', 'and the menu shows the level being played');
+    await page.selectOption('#difficultySelect', 'expert');
+    await page.click('#confirmOkBtn');
+    assert.notEqual(await clues(), second, 'Confirm starts the new game');
+    assert.equal(await level(), 'expert');
+    assert.deepEqual(errors, []);
+    await context.close();
   }
-  // A square and a number together.
-  await page.click('#sudokuGrid .cell.is-given');
-  await page.click('#numberPad .num-btn:not(.is-complete)');
-  await page.click('#deselectBtn');
-  assert.equal(await lit(), 0, 'Deselect clears both at once');
-  assert.deepEqual(errors, []);
-  await context.close();
 }));
 
 test('R7: In a real browser, an iPad window keeps the top strip clear (browser check)', async () => inEveryEngine(async () => {

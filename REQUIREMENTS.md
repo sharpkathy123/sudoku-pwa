@@ -2,7 +2,8 @@
 
 Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
-no rule, or if a listed test is missing. Fix problems by tightening a rule and
+no rule, if a listed test is missing, or if the README leaves out a solving
+step. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
 
 Run the logic checks with `node --test tests/*.test.js`. Checks that generate
@@ -124,8 +125,7 @@ Tests:
 - R4: Auto Notes fills empty cells and keeps the player's own removals
 - R4: Clear Notes empties every note and can be undone
 - R4: Placing a digit removes it from its peers' notes
-- R4: In a real browser, tapping a number also highlights it in the notes (browser check)
-- R4: In a real browser, tapping a number button with no square selected highlights that number, and a finished number is never placed (browser check)
+- R4: In a real browser, tapping a number, on the board or on its button, also highlights it in the notes (browser check)
 
 ### R5. Nothing is lost
 
@@ -161,19 +161,18 @@ window, however small or short, everything shrinks together to fit: the board
 never shrinks more than the buttons and text do, until they reach 70% of full
 size, so the board, tools and numbers never overlap and nothing is cut off.
 The game interrupts, warns or advises only when it applies right now: New
-and Reset ask before discarding unfinished progress and never when there is
-nothing to lose (a fresh board or a finished puzzle), choosing a level does
-just what New does (and keeping the game puts the menu back to its level), an open hint closes as
-soon as the board or notes change (and the Coach, if on, shows the new step), and an offered action (such as Fill Unit
-Notes) shows only when it would change something. The number
+(or choosing a level, which does the same) and Reset ask before discarding
+unfinished progress and never when there is nothing to lose (a fresh board or a
+finished puzzle), an open hint closes as soon as the board or notes change, and
+an offered action (such as Fill Unit Notes or Deselect) is available only when
+it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every
 button is at least 44 points tall when there is room, and never under 30 when
 everything has shrunk, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. A game starts with no square
 selected; tapping the selected square again, or pressing Escape, deselects it
-and clears its highlights. A Deselect button clears the selected square and the
-selected number together, and works only when something is selected. Light, Dark and High-Contrast themes keep text at a contrast of at
+and clears its highlights, and a Deselect button clears a selected number too. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -184,16 +183,13 @@ Tests:
 - R7: Every board change closes a hint that no longer applies (code check)
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: In a real browser, the keyboard can play the game (browser check)
-- R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)
+- R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection (browser check)
 - R7: Buttons are at least 44 points tall at full size and zoom is allowed (code check)
-- R7: In a real browser, the board, buttons and hint shrink together, even with the longest hint (browser check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
 - R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, the number buttons are as wide as the screen allows (browser check)
-- R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
-- R7: In a real browser, choosing a level does what New does, and keeping the game keeps its level (browser check)
-- R7: In a real browser, Deselect clears the selected square and number, and is offered only when something is selected (browser check)
+- R7: In a real browser, pausing hides the numbers, and New or choosing a level asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
 ### R8. Every change is one the owner asked for

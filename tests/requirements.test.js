@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { TECHNIQUES } from '../src/engine.js';
 
 const root = new URL('../', import.meta.url);
 const doc = readFileSync(new URL('REQUIREMENTS.md', root), 'utf8');
@@ -44,5 +45,12 @@ test('R1: Requirements and tests stay in step (every rule tested, every test tie
   }
   for (const name of testNames) {
     assert.ok(doc.includes('- ' + name), 'Test "' + name + '" is not listed under its rule in REQUIREMENTS.md');
+  }
+  // The README names every solving step the game knows, so it can't fall behind.
+  const readme = readFileSync(new URL('README.md', root), 'utf8').toLowerCase();
+  for (const { name } of Object.values(TECHNIQUES)) {
+    if (!name) continue;
+    const short = name.replace(/^an? /, '').split(/,| \(/)[0].toLowerCase();
+    assert.ok(readme.includes(short), 'README.md does not mention ' + short);
   }
 });

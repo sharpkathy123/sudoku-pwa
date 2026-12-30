@@ -9,17 +9,18 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 ## Features
 
 * **Provably Unique Puzzles:** Every generated board is verified via Exact Cover (Algorithm X) to guarantee at least 17 clues, at least 8 distinct starting digits, and **exactly one** valid solution.
-* **Difficulty You Can Trust:** Each puzzle is solved by the hint engine before you see it, and its level is set by the hardest step it needs: Easy needs only scanning, Medium needs a Naked Single, Hard needs notes (pairs, pointing, claiming), and Expert needs an X-Wing. Expert puzzles come from a bank of checked X-Wing puzzles, reshuffled on every deal so repeats are rare.
+* **Difficulty You Can Trust:** Each puzzle is solved by the hint engine before you see it, and its level is set by the hardest step it needs: Easy needs only scanning, Medium needs a Naked Single, Hard needs notes (pointing, claiming, pairs, triples), and Expert needs an X-Wing, a Y-Wing, a Swordfish or Coloring. Expert puzzles come from a bank of checked puzzles, reshuffled on every deal so repeats are rare.
 * **Human-Centric 4-Tier Hint System:** Scans the board in authentic human order—prioritizing visual cross-hatching and singles before suggesting pencil marks—and reveals guidance progressively:
   1. **Tier 1 (Conceptual Nudge):** Names the strategy and target digit without giving away coordinates.
   2. **Tier 2 (Region Focus):** Narrows focus to the specific Box, Row, or Column.
   3. **Tier 3 (Visual Proof):** Highlights the target cells and explains the deduction in plain English.
   4. **Tier 4 (Actionable Execution):** Applies the placement or candidate elimination with one tap.
 * **Coach (off by default):** Turn on **Coach** and the hint area always shows which step of a good solving order to try now, without giving away a number or a place. Tap **Hint** for the full hint.
-* **Supported Logical Techniques:** Full House, Cross-Hatching (Box Hidden Singles), Line Hidden Singles, Naked Singles, Pointing Pairs/Triples, Box-Line Reduction (Claiming), Naked Pairs, Hidden Pairs, and X-Wing, plus automatic mistake interception. Note-based steps read the same pencil marks you see, so every hint moves the game forward.
+* **Supported Logical Techniques:** Full House, Cross-Hatching (Box Hidden Singles), Hidden Singles in a line, Naked Singles, Pointing Pairs/Triples, Box-Line Reduction (Claiming), Naked Pairs, Hidden Pairs, Naked Triples, Hidden Triples, X-Wing, Y-Wing, Swordfish, and Coloring, plus automatic mistake interception. Note-based steps read the same pencil marks you see, so every hint moves the game forward.
 * **Smart Candidate Management:** Includes a 3 x 3 positional pencil-mark micro-grid, automatic peer note cleanup on placement, localized unit note filling, and **Auto Notes** / **Clear Notes** tools that preserve manual candidate prunings.
 * **Offline-First & Persistent State:** Automatically saves your board, elapsed timer, and full Undo/Redo history locally, with a Network-First Service Worker for seamless offline play.
-* **Accessible & Responsive:** Fits 100dvh without scrolling on iPhone, iPad, and desktop, featuring Light, Dark, and High-Contrast WCAG AA themes.
+* **Number Highlighting:** Tap a number on the board, or its number button with no square selected, to light it up everywhere, notes included. **Deselect** clears it.
+* **Accessible & Responsive:** Fits 100dvh without scrolling on iPhone, iPad, and desktop, with the board, buttons and hints shrinking together when space is short, featuring Light, Dark, and High-Contrast WCAG AA themes.
 
 ---
 
@@ -49,7 +50,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 * **src/state.js** — Immutable state reducer, Undo/Redo history stack, and localStorage serialization.
 * **src/app.js** — UI controller, keyboard/touch input handling, focus-aware timer, and persistence.
 * **sw.js** — Network-First Service Worker for automatic cache updates and offline support.
-* **src/expert-bank.js** — Expert puzzles found ahead of time by **tools/find-expert-puzzles.mjs**; each needs an X-Wing.
+* **src/expert-bank.js** — Expert puzzles found ahead of time by **tools/find-expert-puzzles.mjs**; each needs an X-Wing, a Y-Wing, a Swordfish or Coloring.
 * **icons/** — App icons for the home screen and browser tab (see icons/README.md).
 * **tests/*.test.js** — Automated requirements traceability test suite powered by Node.js. Technique tests use real mid-game boards where the technique is the first available step, and progress tests play whole puzzles on hints alone at every level.
 

@@ -582,7 +582,6 @@ function init() {
   coachOn = localStorage.getItem(COACH_KEY) === 'on';
 
   bindEvents();
-  window.addEventListener('resize', () => fitControls(true));
 
   const restored = hydrateState(localStorage.getItem(STORAGE_KEY));
   if (restored && restored.status !== 'won') {
@@ -641,6 +640,8 @@ function watchWindowedMode() {
     const fullWidth = Math.abs(w - window.screen.width) <= 2 || Math.abs(w - window.screen.height) <= 2;
     const windowed = standalone && !fullWidth;
     document.documentElement.classList.toggle('is-windowed', windowed);
+    // The strip changes how much room there is, so size things after it is known.
+    fitControls(true);
   };
   update();
   window.addEventListener('resize', update);
