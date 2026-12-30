@@ -326,6 +326,41 @@ a.btn-subtle {
   border-color: var(--accent);
 }
 
+.tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* R7: on the narrowest phones, and in small iPad windows, the top row tightens
+   so its buttons fit without taking another row from the board. */
+@media (max-width: 380px) {
+  .session-controls {
+    gap: 4px;
+  }
+  .session-controls > select,
+  .session-controls > .btn-subtle {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 340px) {
+  .session-controls {
+    gap: 2px;
+  }
+  .session-controls > select,
+  .session-controls > .btn-subtle {
+    padding: 0 4px;
+  }
+}
+@media (min-width: 640px) and (max-width: 720px) {
+  .top-bar, .session-controls, .status-metrics {
+    gap: 4px;
+  }
+  .top-bar > * > select,
+  .top-bar > * > .btn-subtle {
+    padding: 0 6px;
+  }
+}
+
 .notes-badge {
   font-size: 0.65rem;
   font-weight: 800;

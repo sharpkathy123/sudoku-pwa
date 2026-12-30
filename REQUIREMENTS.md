@@ -158,7 +158,8 @@ window, however small or short, the board shrinks to the room the controls
 leave, so the board, tools and numbers never overlap and nothing is cut off.
 The game interrupts, warns or advises only when it applies right now: New
 and Reset ask before discarding unfinished progress and never when there is
-nothing to lose (a fresh board or a finished puzzle), an open hint closes as
+nothing to lose (a fresh board or a finished puzzle), choosing a level does
+just what New does (and keeping the game puts the menu back to its level), an open hint closes as
 soon as the board or notes change (and the Coach, if on, shows the new step), and an offered action (such as Fill Unit
 Notes) shows only when it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
@@ -166,7 +167,8 @@ or the whole column beside it), so they are hard to miss. Every
 button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. A game starts with no square
 selected; tapping the selected square again, or pressing Escape, deselects it
-and clears its highlights. Light, Dark and High-Contrast themes keep text at a contrast of at
+and clears its highlights. A Deselect button clears the selected square and the
+selected number together, and works only when something is selected. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -184,6 +186,8 @@ Tests:
 - R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, the number buttons are as wide as the screen allows (browser check)
 - R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
+- R7: In a real browser, choosing a level does what New does, and keeping the game keeps its level (browser check)
+- R7: In a real browser, Deselect clears the selected square and number, and is offered only when something is selected (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
 ### R8. Every change is one the owner asked for

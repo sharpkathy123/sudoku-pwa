@@ -59,10 +59,11 @@ test('R6: The app has real icon files for every platform (code check)', () => {
 test('R7: New and Reset ask before discarding progress (code check)', () => {
   const app = read('src/app.js');
   assert.match(app, /if \(hasProgressToLose\(state\)\) openConfirm\(/);
-  for (const id of ['newGameBtn', 'resetBtn']) {
-    const handler = app.slice(app.indexOf("el('" + id + "')"), app.indexOf("el('" + id + "')") + 400);
-    assert.match(handler, /confirmIfProgress\(/, id + ' must ask first when there is progress to lose');
-  }
+  assert.match(app, /const askForNewGame = \(\) => \{\s*confirmIfProgress\(/, 'a new game must ask first when there is progress to lose');
+  assert.match(app, /el\('newGameBtn'\)\.addEventListener\('click', askForNewGame\)/);
+  assert.match(app, /el\('difficultySelect'\)\.addEventListener\('change', askForNewGame\)/);
+  const reset = app.slice(app.indexOf("el('resetBtn')"), app.indexOf("el('resetBtn')") + 400);
+  assert.match(reset, /confirmIfProgress\(/, 'Reset must ask first when there is progress to lose');
 });
 
 test('R7: Buttons are at least 44 points tall and zoom is allowed (code check)', () => {

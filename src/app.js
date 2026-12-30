@@ -268,6 +268,8 @@ function closeSteps() {
 
 function render() {
   if (!state) return;
+  // R7: Deselect is offered only when something is selected.
+  el('deselectBtn').disabled = selectedCell === null && lockedDigit === null;
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
@@ -349,6 +351,8 @@ function openConfirm(title, message, onConfirm) {
 function closeConfirm() {
   pendingConfirmAction = null;
   el('confirmModal').classList.add('hidden');
+  // If the player kept their game, the menu goes back to that game's level.
+  if (state) el('difficultySelect').value = state.difficulty;
 }
 
 function setPaused(paused) {
@@ -366,10 +370,19 @@ function bindEvents() {
     else action();
   };
 
-  el('newGameBtn').addEventListener('click', () => {
+  const askForNewGame = () => {
     confirmIfProgress('Start New Game?', 'Your current board progress will be replaced.', () => {
       startNewGame(el('difficultySelect').value);
     });
+  };
+  el('newGameBtn').addEventListener('click', askForNewGame);
+  // Choosing a level does just what New does.
+  el('difficultySelect').addEventListener('change', askForNewGame);
+
+  el('deselectBtn').addEventListener('click', () => {
+    selectedCell = null;
+    lockedDigit = null;
+    render();
   });
 
   el('resetBtn').addEventListener('click', () => {

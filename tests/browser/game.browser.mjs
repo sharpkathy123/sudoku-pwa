@@ -75,6 +75,7 @@ test('R6: In a real browser, the game works offline after the first visit (brows
 // iPad (Stage Manager), which have the window strip at the top as well.
 const FIT_SIZES = {
   ...SIZES,
+  'small phone': { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   'quarter iPad window': { viewport: { width: 666, height: 486 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'narrow iPad window': { viewport: { width: 400, height: 700 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'short wide window': { viewport: { width: 1000, height: 560 }, screen: { width: 1366, height: 1024 }, hasTouch: true, standalone: true }
@@ -218,6 +219,51 @@ test('R7: In a real browser, pausing hides the numbers and New asks first only w
   await page.click('#newGameBtn');
   assert.ok(await page.isVisible('#confirmModal'), 'New must ask before discarding progress');
   await page.click('#confirmCancelBtn');
+  await context.close();
+}));
+
+test('R7: In a real browser, choosing a level does what New does, and keeping the game keeps its level (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.phone);
+  const clues = () => page.evaluate(() => [...document.querySelectorAll('#sudokuGrid > .cell')].map((c) => c.classList.contains('is-given') ? c.textContent : '.').join(''));
+  const level = () => page.inputValue('#difficultySelect');
+  const first = await clues();
+  await page.selectOption('#difficultySelect', 'easy');
+  assert.ok(!(await page.isVisible('#confirmModal')), 'no question when there is nothing to lose');
+  const second = await clues();
+  assert.notEqual(second, first, 'choosing a level starts a new game');
+  assert.equal(await level(), 'easy');
+  await page.click('#sudokuGrid > .cell:not(.is-given)');
+  await page.keyboard.press('1');
+  await page.selectOption('#difficultySelect', 'expert');
+  assert.ok(await page.isVisible('#confirmModal'), 'it asks before discarding progress');
+  await page.click('#confirmCancelBtn');
+  assert.equal(await clues(), second, 'Cancel keeps the game');
+  assert.equal(await level(), 'easy', 'and the menu shows the level being played');
+  await page.selectOption('#difficultySelect', 'expert');
+  await page.click('#confirmOkBtn');
+  assert.notEqual(await clues(), second, 'Confirm starts the new game');
+  assert.equal(await level(), 'expert');
+  assert.deepEqual(errors, []);
+  await context.close();
+}));
+
+test('R7: In a real browser, Deselect clears the selected square and number, and is offered only when something is selected (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.phone);
+  const lit = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match, .num-btn.is-locked').length);
+  assert.ok(await page.isDisabled('#deselectBtn'), 'nothing is selected at the start');
+  for (const pick of ['#sudokuGrid .cell.is-given', '#numberPad .num-btn:not(.is-complete)']) {
+    await page.click(pick);
+    assert.ok(await lit() > 0, pick + ' is selected');
+    await page.click('#deselectBtn');
+    assert.equal(await lit(), 0, 'Deselect clears ' + pick);
+    assert.ok(await page.isDisabled('#deselectBtn'));
+  }
+  // A square and a number together.
+  await page.click('#sudokuGrid .cell.is-given');
+  await page.click('#numberPad .num-btn:not(.is-complete)');
+  await page.click('#deselectBtn');
+  assert.equal(await lit(), 0, 'Deselect clears both at once');
+  assert.deepEqual(errors, []);
   await context.close();
 }));
 
