@@ -6,7 +6,10 @@ import {
   getPeers,
   generatePuzzle,
   getEffectiveBoard,
-  getNextHumanHint
+  getNextHumanHint,
+  getCoachStep,
+  COACH_ROUTINE,
+  TECHNIQUES
 } from './engine.js';
 import {
   applyMove,
@@ -20,6 +23,7 @@ import {
 
 const STORAGE_KEY = 'sudoku_studio_active_v1';
 const THEME_KEY = 'sudoku_studio_theme_v1';
+const COACH_KEY = 'sudoku_studio_coach_v1';
 const THEMES = ['light', 'dark', 'high-contrast'];
 
 let state = null;
@@ -29,7 +33,8 @@ let selectedCell = null;
 let notesMode = false;
 let lockedDigit = null;
 let activeHint = null;
-let hintTier = 1;
+let hintTier = 1; // 0 while the Coach shows its step, before the hint's own tiers
+let coachOn = false;
 let lastTick = Date.now();
 let saveTimer = null;
 let pendingConfirmAction = null;
@@ -175,15 +180,23 @@ function renderHintDrawer() {
     return;
   }
   card.classList.remove('hidden');
+  const coach = hintTier === 0 ? getCoachStep(activeHint) : null;
   el('hintBadge').textContent = activeHint.title;
-  el('hintTierLabel').textContent = 'Tier ' + hintTier + ' of 4';
+  el('hintTierLabel').textContent = coach
+    ? 'Coach: step ' + coach.number + ' of ' + coach.total
+    : 'Tier ' + hintTier + ' of 4';
 
   const tierText = hintTier === 1
     ? activeHint.tiers.tier1
     : hintTier === 2
       ? activeHint.tiers.tier2
       : activeHint.tiers.tier3;
-  el('hintText').textContent = tierText;
+  el('hintText').textContent = coach
+    ? (coach.number > 1 ? 'The easier steps find nothing right now. ' : '') + coach.look
+    : tierText;
+  el('coachNext').textContent = coach && coach.nextTitle ? 'When this finds nothing more, try: ' + coach.nextTitle + '.' : '';
+  el('coachNext').classList.toggle('hidden', !coach || !coach.nextTitle);
+  el('coachStepsBtn').classList.toggle('hidden', !coach);
 
   el('nextTierBtn').classList.toggle('hidden', hintTier >= 3);
   el('applyHintBtn').classList.toggle('hidden', hintTier < 3);
@@ -195,8 +208,43 @@ function renderHintDrawer() {
   el('fillNotesBtn').classList.toggle('hidden', !showFillNotes);
 }
 
+// The Coach's whole order, with the step to try now marked.
+function openSteps() {
+  const list = el('stepsList');
+  list.innerHTML = '';
+  let number = 1;
+  for (const { heading, steps } of COACH_ROUTINE) {
+    const title = document.createElement('h4');
+    title.textContent = heading;
+    const items = document.createElement('ol');
+    items.start = number;
+    for (const technique of steps) {
+      const item = document.createElement('li');
+      item.textContent = TECHNIQUES[technique].title;
+      if (activeHint && activeHint.technique === technique) {
+        item.setAttribute('aria-current', 'step');
+        item.textContent += ' (try this now)';
+      }
+      items.appendChild(item);
+      number += 1;
+    }
+    list.append(title, items);
+  }
+  el('stepsModal').classList.remove('hidden');
+  const current = list.querySelector('[aria-current]');
+  if (current) current.scrollIntoView({ block: 'nearest' });
+  el('stepsCloseBtn').focus();
+}
+
+function closeSteps() {
+  el('stepsModal').classList.add('hidden');
+  el('coachStepsBtn').focus();
+}
+
 function render() {
   if (!state) return;
+  el('coachBtn').setAttribute('aria-pressed', String(coachOn));
+  el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
   el('timerDisplay').textContent = formatTime(state.elapsedMs);
   el('notesBtn').setAttribute('aria-pressed', String(notesMode));
@@ -332,8 +380,9 @@ function bindEvents() {
   el('hintBtn').addEventListener('click', () => {
     if (state.status !== 'playing') return;
     activeHint = getNextHumanHint(state);
-    hintTier = 1;
-    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, 1);
+    // R3: the Coach comes before the hint's own tiers, but never delays a mistake.
+    hintTier = coachOn && activeHint && getCoachStep(activeHint) ? 0 : 1;
+    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, hintTier);
     render();
   });
 
@@ -368,6 +417,19 @@ function bindEvents() {
     commit(applyMove(state, { type: 'APPLY_HINT', hint: activeHint }));
   });
 
+  el('coachBtn').addEventListener('click', () => {
+    coachOn = !coachOn;
+    localStorage.setItem(COACH_KEY, coachOn ? 'on' : 'off');
+    // Turning it off closes a Coach step that is showing; a normal hint stays.
+    if (!coachOn && hintTier === 0) {
+      activeHint = null;
+      hintTier = 1;
+    }
+    render();
+  });
+  el('coachStepsBtn').addEventListener('click', openSteps);
+  el('stepsCloseBtn').addEventListener('click', closeSteps);
+
   el('closeHintBtn').addEventListener('click', () => {
     activeHint = null;
     render();
@@ -391,6 +453,11 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (!el('stepsModal').classList.contains('hidden')) {
+      // The list covers the board, so keys must not change what is under it.
+      if (e.key === 'Escape') closeSteps();
+      return;
+    }
     if (!state || state.status !== 'playing') return;
     if (e.key >= '1' && e.key <= '9') {
       handleDigitInput(Number(e.key));
@@ -441,6 +508,8 @@ function init() {
   if (savedTheme && THEMES.includes(savedTheme)) {
     document.documentElement.dataset.theme = savedTheme;
   }
+
+  coachOn = localStorage.getItem(COACH_KEY) === 'on';
 
   bindEvents();
 

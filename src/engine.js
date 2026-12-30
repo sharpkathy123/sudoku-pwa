@@ -401,28 +401,78 @@ export function getWorkingCandidates(state, board = getEffectiveBoard(state)) {
  * R3: every hint is written for a beginner. Each technique has a plain title
  * for the hint card and the proper name a player can look up later. The name
  * is only given at the end of the last step, after the move is explained.
+ * `look` is what the Coach says to look for. It is the same for every puzzle, so
+ * it can never give away a number or a place.
  */
 export const TECHNIQUES = Object.freeze({
   ERROR_INTERCEPT: { title: 'Mistake to fix' },
   NOTE_ERROR: { title: 'Note to fix' },
-  FULL_HOUSE: { title: 'Last empty square', name: 'a Full House' },
-  CROSS_HATCHING_BOX: { title: 'Only spot in a box', name: 'cross-hatching' },
-  HIDDEN_SINGLE_LINE: { title: 'Only spot in a row or column', name: 'a Hidden Single' },
-  NAKED_SINGLE: { title: 'Only number that fits', name: 'a Naked Single' },
-  NAKED_SINGLE_NOTES: { title: 'Only number left in the notes', name: 'a Naked Single' },
-  HIDDEN_SINGLE_NOTES: { title: 'Only spot left in the notes', name: 'a Hidden Single' },
-  POINTING_PAIR: { title: 'Numbers lined up in a box', name: 'a Pointing Pair (or Triple)' },
-  BOX_LINE_REDUCTION: { title: 'Numbers kept inside one box', name: 'Claiming, or a Box-Line Reduction' },
-  NAKED_PAIR: { title: 'Two squares, two numbers', name: 'a Naked Pair' },
-  HIDDEN_PAIR: { title: 'Two numbers, two squares', name: 'a Hidden Pair' },
-  NAKED_TRIPLE: { title: 'Three squares, three numbers', name: 'a Naked Triple' },
-  HIDDEN_TRIPLE: { title: 'Three numbers, three squares', name: 'a Hidden Triple' },
-  X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing' },
-  Y_WING: { title: 'Three linked squares', name: 'a Y-Wing' },
-  SWORDFISH: { title: 'Numbers in three lines', name: 'a Swordfish' },
-  COLORING: { title: 'Either-or chain', name: 'Coloring, or a simple color chain' },
+  FULL_HOUSE: { title: 'Last empty square', name: 'a Full House',
+    look: 'Find a row, column or box with only one empty square, and fill in the missing number.' },
+  CROSS_HATCHING_BOX: { title: 'Only spot in a box', name: 'cross-hatching',
+    look: 'Take one number at a time, starting with the one you see most. Find a box where it has only one place to go.' },
+  HIDDEN_SINGLE_LINE: { title: 'Only spot in a row or column', name: 'a Hidden Single',
+    look: 'Go along each row and column. Find a missing number that has only one place to go.' },
+  NAKED_SINGLE: { title: 'Only number that fits', name: 'a Naked Single',
+    look: 'Find an empty square where only one number fits, because the other 8 are already in its row, column or box.' },
+  NAKED_SINGLE_NOTES: { title: 'Only number left in the notes', name: 'a Naked Single',
+    look: 'Find a square whose notes show only one number.' },
+  HIDDEN_SINGLE_NOTES: { title: 'Only spot left in the notes', name: 'a Hidden Single',
+    look: 'Find a number that shows up only once in the notes of a row, column or box.' },
+  POINTING_PAIR: { title: 'Numbers lined up in a box', name: 'a Pointing Pair (or Triple)',
+    look: 'Find a box where every place a number could go is in the same row or column.' },
+  BOX_LINE_REDUCTION: { title: 'Numbers kept inside one box', name: 'Claiming, or a Box-Line Reduction',
+    look: 'Find a row or column where every place a number could go is inside one box.' },
+  NAKED_PAIR: { title: 'Two squares, two numbers', name: 'a Naked Pair',
+    look: 'Find two squares in one row, column or box whose notes show the same two numbers and nothing else.' },
+  HIDDEN_PAIR: { title: 'Two numbers, two squares', name: 'a Hidden Pair',
+    look: 'Find two numbers that fit in only the same two squares of a row, column or box.' },
+  NAKED_TRIPLE: { title: 'Three squares, three numbers', name: 'a Naked Triple',
+    look: 'Find three squares in one row, column or box whose notes, taken together, show only three numbers.' },
+  HIDDEN_TRIPLE: { title: 'Three numbers, three squares', name: 'a Hidden Triple',
+    look: 'Find three numbers that fit in only the same three squares of a row, column or box.' },
+  X_WING: { title: 'Numbers in a rectangle', name: 'an X-Wing',
+    look: 'Find two rows, or two columns, where a number fits in exactly two places, and those places line up.' },
+  Y_WING: { title: 'Three linked squares', name: 'a Y-Wing',
+    look: 'Find three squares whose notes show two numbers each: a middle one, and two ends that each share one number with it and one with each other.' },
+  SWORDFISH: { title: 'Numbers in three lines', name: 'a Swordfish',
+    look: 'Find three rows, or three columns, where a number fits in only two or three places each, and those places line up.' },
+  COLORING: { title: 'Either-or chain', name: 'Coloring, or a simple color chain',
+    look: 'Find a number that fits in only two squares of several rows, columns or boxes. Follow those pairs from square to square.' },
   REVEAL_ANSWER: { title: 'Revealed answer' }
 });
+
+/**
+ * R3: the solving order the Coach teaches, in the order findHint tries the
+ * steps, so the Coach and the hints always agree.
+ */
+export const COACH_ROUTINE = Object.freeze([
+  { heading: 'Look at the board', steps: ['FULL_HOUSE', 'CROSS_HATCHING_BOX', 'HIDDEN_SINGLE_LINE', 'NAKED_SINGLE'] },
+  {
+    heading: 'Use your notes',
+    steps: ['NAKED_SINGLE_NOTES', 'HIDDEN_SINGLE_NOTES', 'NAKED_PAIR', 'POINTING_PAIR',
+      'BOX_LINE_REDUCTION', 'HIDDEN_PAIR', 'NAKED_TRIPLE', 'HIDDEN_TRIPLE']
+  },
+  { heading: 'Expert patterns', steps: ['X_WING', 'Y_WING', 'SWORDFISH', 'COLORING'] }
+]);
+const COACH_STEPS = COACH_ROUTINE.flatMap((group) => group.steps);
+
+/**
+ * Where a hint sits in the Coach's order, or null when it isn't a solving step
+ * (a mistake to fix, or a revealed answer), so the normal hint shows instead.
+ */
+export function getCoachStep(hint) {
+  const at = COACH_STEPS.indexOf(hint.technique);
+  if (at < 0) return null;
+  const next = COACH_STEPS[at + 1];
+  return {
+    number: at + 1,
+    total: COACH_STEPS.length,
+    title: hint.title,
+    look: hint.look,
+    nextTitle: next ? TECHNIQUES[next].title : null
+  };
+}
 
 // What a beginner needs to hear before any step that works from notes.
 const NOTES_INTRO = 'This step uses notes: the small numbers that show what could still go in each empty square. Tap Auto Notes to fill them in. ';
@@ -433,14 +483,18 @@ export function getNextHumanHint(state) {
   const info = TECHNIQUES[hint.technique];
   assertInvariant(info, 'Every hint technique needs a plain title in TECHNIQUES: ' + hint.technique);
   const tiers = { ...hint.tiers };
+  let look = info.look;
   if (hint.requiresNotes && hint.technique !== 'NOTE_ERROR') {
     // Explain notes when the squares this hint is about have none yet.
     const noNotes = hint.targetCells.some((i) => state.pencilMarks[i].length === 0 &&
       state.givens[i] === 0 && state.userEntries[i] === 0);
-    tiers.tier1 = (noNotes ? NOTES_INTRO : 'Use your notes. ') + tiers.tier1;
+    const intro = noNotes ? NOTES_INTRO : 'Use your notes. ';
+    tiers.tier1 = intro + tiers.tier1;
+    // With no notes yet, filling them in is the Coach's whole step.
+    if (look) look = noNotes ? NOTES_INTRO.trim() : intro + look;
   }
   if (info.name) tiers.tier3 = tiers.tier3 + ' This is called ' + info.name + '.';
-  return { ...hint, title: info.title, tiers };
+  return { ...hint, title: info.title, look, tiers };
 }
 
 function findHint(state) {

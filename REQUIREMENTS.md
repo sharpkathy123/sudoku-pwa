@@ -75,7 +75,13 @@ last step, after the move is explained. Mistakes are pointed out before anything
 that removes a cell's answer. Note-based steps read the player's own notes,
 every applied hint changes the board or the notes, and no hint ever removes an
 answer. When no known step applies, the hint says plainly that it reveals an
-answer. Every step works the same whichever way the board is turned (X-Wing
+answer. A Coach switch, off until the player turns it on and remembered after a
+reload, adds a stage before the four tiers: which step of the solving order to
+try now, that the easier steps find nothing, what to look for (or, when the
+step needs notes that aren't there yet, to fill them in first), and the step
+that comes next, with the whole order one tap away. The Coach uses the hints'
+own order and never gives a number or a place, and a mistake or a revealed
+answer skips it. Every step works the same whichever way the board is turned (X-Wing
 in rows and in columns). The R1 level tests also play every puzzle on hints alone and fail if
 any hint changes nothing.
 
@@ -85,6 +91,8 @@ available, or the test checks an easier step by mistake.
 Tests:
 - R3: First hint uses visual scanning with four tiers
 - R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
+- R3: The Coach follows the hints' own order and gives away no number or place
+- R3: In a real browser, the Coach is off until turned on, comes before the hint, and stays on after a reload (browser check)
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
 - R3: Finds a Pointing Pair when it is the first step available

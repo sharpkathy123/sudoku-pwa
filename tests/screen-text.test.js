@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { collectHints } from './hint-samples.js';
+import { COACH_ROUTINE, TECHNIQUES } from '../src/engine.js';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
@@ -53,8 +54,13 @@ function hintText() {
   return sorted(lines);
 }
 
+// The Coach: its headings, step names and what it says to look for.
+function coachText() {
+  return sorted(COACH_ROUTINE.flatMap(({ heading, steps }) => [heading, ...steps.flatMap((t) => [TECHNIQUES[t].title, TECHNIQUES[t].look])]));
+}
+
 test('R8: The words the game shows match the recorded list', () => {
-  const now = { page: pageText(), app: appText(), hints: hintText() };
+  const now = { page: pageText(), app: appText(), hints: hintText(), coach: coachText() };
   if (process.env.UPDATE_SCREEN_TEXT) {
     writeFileSync(listFile, JSON.stringify(now, null, 2) + '\n');
     return;

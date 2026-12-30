@@ -83,10 +83,28 @@ const FIT_SIZES = {
 test('R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
   for (const [name, options] of Object.entries(FIT_SIZES)) {
     const { context, page } = await openGame(options);
-    for (const state of ['hint closed', 'hint open']) {
+    for (const state of ['hint closed', 'hint open', 'Coach open', 'Coach list open']) {
       if (state === 'hint open') {
         await page.click('#hintBtn');
         await page.waitForSelector('#hintCard:not(.hidden)');
+      }
+      if (state === 'Coach open') {
+        await page.click('#closeHintBtn');
+        await page.click('#coachBtn');
+        await page.click('#hintBtn');
+        await page.waitForSelector('#coachStepsBtn:not(.hidden)');
+      }
+      if (state === 'Coach list open') {
+        await page.click('#coachStepsBtn');
+        const list = await page.evaluate(() => {
+          const box = document.querySelector('.steps-box').getBoundingClientRect();
+          const close = document.getElementById('stepsCloseBtn').getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, close: close.height, height: window.innerHeight, seen: close.bottom <= box.bottom };
+        });
+        assert.ok(list.top >= 0 && list.bottom <= list.height && list.seen && list.close >= 43.5,
+          name + ': the Coach list must fit the window with its Close button in reach');
+        await page.click('#stepsCloseBtn');
+        continue;
       }
       const where = name + ', ' + state;
       const report = await page.evaluate(() => {
@@ -224,6 +242,47 @@ test('R7: In a real browser, a hint closes as soon as the board or notes change 
   assert.ok(await page.isVisible('#hintCard'), 'the hint opens');
   await page.click('#autoNotesBtn');
   assert.ok(!(await page.isVisible('#hintCard')), 'the hint must close once the notes change');
+  await context.close();
+}));
+
+test('R3: In a real browser, the Coach is off until turned on, comes before the hint, and stays on after a reload (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.phone);
+  const label = () => page.textContent('#hintTierLabel');
+  await page.click('#hintBtn');
+  assert.equal(await label(), 'Tier 1 of 4', 'the Coach is off to begin with');
+  await page.click('#closeHintBtn');
+  await page.click('#coachBtn');
+  await page.click('#hintBtn');
+  assert.match(await label(), /^Coach: step \d+ of 16$/);
+  assert.equal(await page.locator('.cell.is-hint').count(), 0, 'the Coach must not mark any square');
+  await page.click('#coachStepsBtn');
+  assert.equal(await page.locator('#stepsList li').count(), 16);
+  assert.equal(await page.locator('#stepsList li[aria-current]').count(), 1, 'the step to try now is marked');
+  const before = await page.innerHTML('#sudokuGrid');
+  await page.keyboard.press('5');
+  assert.equal(await page.innerHTML('#sudokuGrid'), before, 'keys must not reach the board under the list');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await page.isVisible('#stepsModal')), 'Escape closes the list');
+  await page.click('#nextTierBtn');
+  assert.equal(await label(), 'Tier 1 of 4', 'the normal hint follows');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('#sudokuGrid > *').length === 81);
+  await page.click('#hintBtn');
+  assert.match(await label(), /^Coach:/, 'the Coach stays on after a reload');
+  // A mistake is pointed out straight away, even with the Coach on.
+  const empty = page.locator('#sudokuGrid > .cell:not(.is-given)').first();
+  await empty.click();
+  for (const key of ['1', '2']) {
+    await page.keyboard.press(key);
+    if (await page.locator('.cell.is-error').count()) break;
+  }
+  await page.click('#hintBtn');
+  assert.equal(await page.textContent('#hintBadge'), 'Mistake to fix');
+  assert.equal(await label(), 'Tier 1 of 4', 'the Coach must not delay a mistake');
+  await page.click('#closeHintBtn');
+  await page.click('#coachBtn');
+  assert.equal(await page.textContent('#coachBadge'), 'OFF');
+  assert.deepEqual(errors, []);
   await context.close();
 }));
 

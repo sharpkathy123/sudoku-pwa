@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createInitialGameState } from '../src/schemas.js';
 import {
-  generateRatedPuzzle, generatePuzzle, getNextHumanHint, countSolutions, TECHNIQUES
+  generateRatedPuzzle, generatePuzzle, getNextHumanHint, countSolutions, TECHNIQUES,
+  COACH_ROUTINE, getCoachStep
 } from '../src/engine.js';
 import { applyMove } from '../src/state.js';
 import { collectHints } from './hint-samples.js';
@@ -47,6 +48,35 @@ test('R3: Hints speak plainly to a beginner: notes explained first, no jargon, n
         state.givens[i] === 0 && state.userEntries[i] === 0);
       if (noNotes) assert.match(tier1, /^This step uses notes: .*Tap Auto Notes/, where + ': must explain notes first');
       else assert.match(tier1, /^Use your notes\./, where + ': must say it works from the notes');
+    }
+  }
+});
+
+test("R3: The Coach follows the hints' own order and gives away no number or place", () => {
+  const steps = COACH_ROUTINE.flatMap((group) => group.steps);
+  // The order the hints try the steps is the order they appear in findHint.
+  const src = readFileSync(new URL('../src/engine.js', import.meta.url), 'utf8');
+  const tried = [...new Set([...src.slice(src.indexOf('function findHint(')).matchAll(/technique: '(\w+)'/g)].map((m) => m[1]))];
+  const notSteps = ['ERROR_INTERCEPT', 'NOTE_ERROR', 'REVEAL_ANSWER'];
+  assert.deepEqual(steps, tried.filter((t) => !notSteps.includes(t)), 'the Coach must list every step in the order hints try them');
+
+  for (const { hint } of collectHints()) {
+    const coach = getCoachStep(hint);
+    if (notSteps.includes(hint.technique)) {
+      assert.equal(coach, null, hint.technique + ' must show straight away, not wait behind the Coach');
+      continue;
+    }
+    assert.equal(coach.number, steps.indexOf(hint.technique) + 1);
+    // The Coach's words are fixed for each step, so they can't hold this puzzle's answer.
+    // With no notes yet, the Coach's step is to fill them in, just as the hint says first.
+    const look = TECHNIQUES[hint.technique].look;
+    const notesFirst = hint.tiers.tier1.match(/^This step uses notes: .*Tap Auto Notes to fill them in\./);
+    assert.equal(coach.look, notesFirst ? notesFirst[0] : (hint.requiresNotes ? 'Use your notes. ' : '') + look);
+    for (const text of [coach.look, coach.title, coach.nextTitle || '']) {
+      assert.doesNotMatch(text, JARGON);
+      assert.doesNotMatch(text, NAMES);
+      assert.doesNotMatch(text, /\b(row|column|box) \d/i);
+      for (const sentence of text.split(/(?<=[.?!])\s+/)) assert.ok(sentence.split(/\s+/).length <= 32, 'long sentence: ' + sentence);
     }
   }
 });
