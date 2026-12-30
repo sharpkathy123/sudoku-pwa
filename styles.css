@@ -125,12 +125,7 @@ select, button, a.btn-subtle {
   cursor: pointer;
 }
 
-/* Below 16px, iPhones zoom the whole page when a menu is tapped. */
-select {
-  font-size: 1rem;
-}
-
-button:focus-visible, select:focus-visible, a.btn-subtle:focus-visible, .cell:focus-visible {
+button:focus-visible, .level-menu:focus-within, a.btn-subtle:focus-visible, .cell:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -2px;
 }
@@ -141,9 +136,78 @@ a.btn-subtle {
   text-decoration: none;
 }
 
-.metric {
-  font-size: max(11px, calc(0.9rem * var(--ui-scale)));
+/* R7: everything in the top bar shares one text size and style. */
+.top-bar .btn-subtle, .top-bar .metric {
+  font-size: var(--bar-text);
   font-weight: 600;
+  white-space: nowrap;
+}
+.top-bar .btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 var(--bar-pad);
+}
+.top-bar .notes-badge {
+  font-size: inherit;
+  font-weight: inherit;
+}
+.top-bar {
+  --bar-text: max(11px, calc(0.875rem * var(--ui-scale)));
+  --bar-pad: calc(8px * var(--ui-scale));
+}
+/* Wide enough for one row, if the text is a little smaller. */
+@media (min-width: 520px) and (max-width: 650px) {
+  .top-bar {
+    --bar-text: max(11px, calc(0.75rem * var(--ui-scale)));
+    --bar-pad: calc(6px * var(--ui-scale));
+  }
+  .top-bar, .session-controls, .status-metrics {
+    gap: 4px;
+  }
+}
+
+@media (min-width: 520px) and (max-width: 560px) {
+  .top-bar {
+    --bar-text: 11px;
+    --bar-pad: calc(5px * var(--ui-scale));
+  }
+}
+@media (max-width: 340px) {
+  .top-bar {
+    --bar-pad: calc(5px * var(--ui-scale));
+  }
+}
+
+.level-menu {
+  position: relative;
+  min-height: calc(44px * var(--ui-scale));
+  border: 1px solid var(--border-thin);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.level-menu::after {
+  content: '';
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  margin-top: 4px;
+}
+.level-menu select {
+  position: absolute;
+  inset: -1px; /* covers the label's border too */
+  width: calc(100% + 2px);
+  min-height: 0;
+  height: calc(100% + 2px);
+  font-size: 16px;
+  opacity: 0;
+}
+#coachBtn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.metric {
   padding: 0 4px;
 }
 
@@ -271,8 +335,10 @@ a.btn-subtle {
 /* 3x3 Positional Candidate Micro-Grid (R7) */
 .notes-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 1fr);
+  /* minmax(0, 1fr): Safari never draws text below 9px, so without this three
+     rows of notes outgrow a small square and the last is cut off (R7). */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   width: 92%;
   height: 92%;
   pointer-events: none;
@@ -298,12 +364,20 @@ a.btn-subtle {
 
 /* The hint card, tools and stamp keep their width; the number buttons use all
    the width the screen allows, so they are as hard as possible to miss (R7). */
-.controls-panel > * {
+.tools {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+}
+.tools > * {
   width: 100%;
+}
+.hint-card, .tool-bar, .build-info {
   max-width: 440px;
 }
-.controls-panel > .number-pad {
-  max-width: none;
+.controls-panel > * {
+  width: 100%;
 }
 /* When things shrink, the hint widens into any spare room, so it needs fewer lines. */
 .controls-panel > .hint-card {
@@ -320,7 +394,9 @@ a.btn-subtle {
 
 .tool-bar {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  /* Deselect, the longest word, takes what it needs and the rest share evenly,
+     so all eight fit across a phone. */
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(4, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -336,6 +412,16 @@ a.btn-subtle {
   line-height: 1.15;
 }
 
+@media (max-width: 370px) {
+  .tool-bar {
+    gap: 2px;
+  }
+  .tool-btn {
+    padding: 2px 0;
+    font-size: 10px;
+  }
+}
+
 .tool-btn[aria-pressed="true"] {
   background: var(--accent);
   color: var(--accent-text);
@@ -345,36 +431,6 @@ a.btn-subtle {
 .tool-btn:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-/* R7: on the narrowest phones, and in small iPad windows, the top row tightens
-   so its buttons fit without taking another row from the board. */
-@media (max-width: 380px) {
-  .session-controls {
-    gap: 4px;
-  }
-  .session-controls > select,
-  .session-controls > .btn-subtle {
-    padding: 0 6px;
-  }
-}
-@media (max-width: 340px) {
-  .session-controls {
-    gap: 2px;
-  }
-  .session-controls > select,
-  .session-controls > .btn-subtle {
-    padding: 0 4px;
-  }
-}
-@media (min-width: 640px) and (max-width: 720px) {
-  .top-bar, .session-controls, .status-metrics {
-    gap: 4px;
-  }
-  .top-bar > * > select,
-  .top-bar > * > .btn-subtle {
-    padding: 0 6px;
-  }
 }
 
 .notes-badge {
@@ -503,6 +559,54 @@ a.btn-subtle {
   min-height: calc(44px * var(--ui-scale));
   min-width: calc(44px * var(--ui-scale));
   padding: 0;
+}
+
+/* R7: in a squarish window the tools and numbers go beside the board and the
+   hint goes below both, which leaves the board far more room. Windows wider
+   than this already have everything beside the board. */
+@media (min-width: 520px) and (max-width: 767.98px) and (min-aspect-ratio: 4/5),
+  (min-width: 768px) and (orientation: portrait) and (min-aspect-ratio: 4/5) {
+  .play-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 172px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .controls-panel {
+    display: contents;
+  }
+  .board-space {
+    height: 100%;
+  }
+  .board-wrapper {
+    width: min(100cqw, 100cqh);
+  }
+  .tools {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .tool-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .number-pad {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .controls-panel > .hint-card {
+    grid-column: 1 / 3;
+    grid-row: 2;
+    max-width: none;
+  }
+}
+
+/* Short and wide: there is width to spare but not height, so the tools take
+   two rows instead of four. */
+@media (min-width: 520px) and (max-width: 767.98px) and (min-aspect-ratio: 5/4) {
+  .play-area {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+  .tool-bar {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 /* Overlays & Confirmation Modal */

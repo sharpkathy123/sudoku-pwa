@@ -77,6 +77,8 @@ const FIT_SIZES = {
   ...SIZES,
   'small phone': { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   'phone inside another app': { viewport: { width: 390, height: 660 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+  'squarish window': { viewport: { width: 580, height: 580 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+  'large squarish window': { viewport: { width: 900, height: 1000 }, hasTouch: true },
   'quarter iPad window': { viewport: { width: 666, height: 486 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'narrow iPad window': { viewport: { width: 400, height: 700 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'short wide window': { viewport: { width: 1000, height: 560 }, screen: { width: 1366, height: 1024 }, hasTouch: true, standalone: true }
@@ -88,6 +90,8 @@ const LONGEST = "Along that chain of pairs, the squares take turns: one is 5, th
 test('R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)', async () => inEveryEngine(async () => {
   for (const [name, options] of Object.entries(FIT_SIZES)) {
     const { context, page } = await openGame(options);
+    await page.click('#autoNotesBtn');
+    await page.addStyleTag({ content: '.note-digit { font-size: max(9px, min(clamp(0.55rem, 1.5vw, 0.78rem), 2.7cqi)) !important; }' });
     for (const state of ['hint closed', 'hint open', 'longest hint', 'Coach open', 'Coach list open', 'closed again']) {
       if (state === 'hint open') {
         await page.click('#hintBtn');
@@ -146,17 +150,42 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         }
         // How far the board and the buttons have shrunk from full size.
         const wide = window.innerWidth >= 768;
-        const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54),
-          document.querySelector('.board-space').clientWidth);
+        const space = document.querySelector('.board-space');
+        const area = document.querySelector('.play-area');
+        const columns = getComputedStyle(area).display === 'grid';
+        const full = columns ? Math.min(space.clientWidth, area.clientHeight)
+          : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
+        // Everything in the top bar shares one text size and weight.
+        const styles = new Set([...document.querySelectorAll('.top-bar button, .top-bar a, .top-bar .metric, .top-bar #levelLabel, .top-bar .notes-badge')]
+          .map((e) => getComputedStyle(e).fontSize + ' ' + getComputedStyle(e).fontWeight));
+        const barRows = new Set([...document.querySelectorAll('.top-bar button, .top-bar a')].map((e) => Math.round(e.getBoundingClientRect().top))).size;
+        // The hint card holds text, so it counts for overlaps too.
+        const card = document.getElementById('hintCard').getBoundingClientRect();
+        const covered = card.height > 0 && [board, ...[...document.querySelectorAll('.tool-btn, .num-btn')].map((e) => e.getBoundingClientRect())]
+          .some((b) => Math.min(b.right, card.right) - Math.max(b.left, card.left) > 1 && Math.min(b.bottom, card.bottom) - Math.max(b.top, card.top) > 1);
+        // Notes stay inside their squares, even at the 9px Safari never goes below.
+        const cutNotes = [...document.querySelectorAll('#sudokuGrid .note-digit')].filter((n) => {
+          if (!n.textContent) return false;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          const t = range.getBoundingClientRect(), c = n.closest('.cell').getBoundingClientRect();
+          const middle = (t.top + t.bottom) / 2, half = parseFloat(getComputedStyle(n).fontSize) * 0.36; // a digit's height
+          return middle - half < c.top - 0.5 || middle + half > c.bottom + 0.5 || t.left < c.left - 0.5 || t.right > c.right + 0.5;
+        }).length;
         const shrunk = { board: board.width / full, button: document.getElementById('eraseBtn').getBoundingClientRect().height / 44 };
         const inside = document.getElementById('buildInfo').getBoundingClientRect().bottom <= window.innerHeight + 1;
-        return { fits, offScreen, small, spill, overlaps, shrunk, inside };
+        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], barRows, covered, cutNotes };
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
       assert.deepEqual(report.small, [], where + ': buttons shorter than 30 points');
       assert.equal(report.spill, 0, where + ': squares spill out of the board');
       assert.deepEqual(report.overlaps, [], where + ': overlaps');
+      assert.ok(!report.covered, where + ': the hint covers the board or a button');
+      assert.equal(report.cutNotes, 0, where + ': notes are cut off');
+      assert.equal(report.styles.length, 1, where + ': the top bar mixes text styles: ' + report.styles);
+      assert.equal(report.columns, /squarish|quarter/.test(name), where + ': tools go beside the board only in squarish windows');
+      if (report.columns) assert.equal(report.barRows, 1, where + ': the top bar takes one row');
       assert.ok(report.inside, where + ': the controls run past the bottom');
       // Everything shrinks together until the buttons reach their smallest size; even then the board stays usable.
       const { board, button } = report.shrunk;
@@ -168,17 +197,18 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
 }));
 
 test('R7: In a real browser, the number buttons are as wide as the screen allows (browser check)', async () => inEveryEngine(async () => {
-  const sizes = { ...SIZES, 'iPad window': { viewport: { width: 700, height: 900 }, hasTouch: true } };
+  const sizes = { ...SIZES, 'iPad window': { viewport: { width: 700, height: 900 }, hasTouch: true }, 'squarish window': FIT_SIZES['squarish window'] };
   for (const [name, options] of Object.entries(sizes)) {
     const { context, page } = await openGame(options);
     const m = await page.evaluate(() => {
       const area = document.querySelector('.play-area');
       const pad = document.getElementById('numberPad').getBoundingClientRect();
       const panel = document.querySelector('.controls-panel').getBoundingClientRect();
-      return { beside: getComputedStyle(area).flexDirection === 'row', pad: pad.width, area: area.clientWidth, panel: panel.width };
+      const column = getComputedStyle(area).display === 'grid' && document.querySelector('.tools').getBoundingClientRect().width;
+      return { column, beside: getComputedStyle(area).flexDirection === 'row', pad: pad.width, area: area.clientWidth, panel: panel.width };
     });
-    // Below the board the buttons span the whole width; beside it they fill the panel's column.
-    const room = m.beside ? m.panel : m.area;
+    // Below the board the buttons span the whole width; beside it they fill their column.
+    const room = m.column || (m.beside ? m.panel : m.area);
     assert.ok(Math.abs(m.pad - room) <= 1, name + ': the number buttons are ' + Math.round(m.pad) + ' wide, but ' + Math.round(room) + ' is free');
     await context.close();
   }

@@ -17,18 +17,20 @@
     <!-- Top Header: Session controls isolated from gameplay buttons (R7) -->
     <header class="top-bar">
       <div class="session-controls">
+        <!-- The menu itself is see-through over its label: iPhones zoom the page when
+             a menu with small text is tapped, so its own text stays large. -->
+        <span class="level-menu btn-subtle"><span id="levelLabel" aria-hidden="true">Medium</span>
         <select id="difficultySelect" aria-label="Difficulty">
           <option value="easy">Easy</option>
           <option value="medium" selected>Medium</option>
           <option value="hard">Hard</option>
           <option value="expert">Expert</option>
-        </select>
+        </select></span>
         <button id="newGameBtn" class="btn-subtle" type="button">New</button>
         <button id="resetBtn" class="btn-subtle" type="button">Reset</button>
-        <button id="coachBtn" class="tool-btn" type="button" aria-pressed="false">
+        <button id="coachBtn" class="btn-subtle" type="button" aria-pressed="false">
           Coach <span id="coachBadge" class="notes-badge">OFF</span>
         </button>
-        <button id="deselectBtn" class="tool-btn" type="button" disabled>Deselect</button>
       </div>
 
       <div class="status-metrics">
@@ -81,11 +83,14 @@
           </div>
         </div>
 
+        <!-- Tools and numbers stay together: below the board, or beside it (R7) -->
+        <div class="tools">
         <!-- Gameplay Tools (R7, R4) -->
         <div class="tool-bar">
           <button id="undoBtn" class="tool-btn" type="button" aria-label="Undo">Undo</button>
           <button id="redoBtn" class="tool-btn" type="button" aria-label="Redo">Redo</button>
           <button id="eraseBtn" class="tool-btn" type="button" aria-label="Erase">Erase</button>
+          <button id="deselectBtn" class="tool-btn" type="button" disabled>Deselect</button>
           <button id="notesBtn" class="tool-btn" type="button" aria-pressed="false">
             Notes <span id="notesBadge" class="notes-badge">OFF</span>
           </button>
@@ -98,6 +103,7 @@
         <div id="numberPad" class="number-pad" role="group" aria-label="Number Pad"></div>
         <p id="numberTip" class="build-info number-tip hidden" aria-live="polite"></p>
         <p id="buildInfo" class="build-info" title="When this copy of the app was published. Not when your game was saved."></p>
+        </div>
       </section>
     </main>
   </div>

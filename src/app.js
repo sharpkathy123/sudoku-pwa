@@ -299,12 +299,17 @@ function fitControls(force = false) {
   for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
     root.style.setProperty('--ui-scale', String(percent / 100));
     const space = document.querySelector('.board-space');
-    const panel = document.querySelector('.controls-panel');
-    // The board's size with height to spare (the limits in styles.css).
-    const full = Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
-    const board = el('sudokuGrid').offsetWidth;
     const area = document.querySelector('.play-area');
-    if (board >= full * percent / 100 - 1 && panel.offsetHeight <= area.clientHeight) return;
+    const tools = document.querySelector('.tools');
+    const columns = getComputedStyle(area).display === 'grid';
+    // The board's size with nothing else in its way (the limits in styles.css).
+    const full = columns
+      ? Math.min(space.clientWidth, area.clientHeight)
+      : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
+    const fits = columns
+      ? tools.offsetHeight <= space.clientHeight
+      : document.querySelector('.controls-panel').offsetHeight <= area.clientHeight;
+    if (fits && el('sudokuGrid').offsetWidth >= full * percent / 100 - 1) return;
   }
 }
 
@@ -318,6 +323,7 @@ function render() {
     : 'Press and hold another number to highlight both.';
   el('numberTip').classList.toggle('hidden', litDigits.length === 0);
   el('buildInfo').classList.toggle('hidden', litDigits.length > 0);
+  el('levelLabel').textContent = el('difficultySelect').querySelector('[value="' + state.difficulty + '"]').textContent;
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;

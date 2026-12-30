@@ -162,7 +162,10 @@ Tests:
 Nothing sits under the notch, the home bar or the iPad window buttons. In any
 window, however small or short, everything shrinks together to fit: the board
 never shrinks more than the buttons and text do, until they reach 70% of full
-size, so the board, tools and numbers never overlap and nothing is cut off.
+size, so the board, tools and numbers never overlap and nothing is cut off,
+notes included. In a squarish window the tools and numbers sit beside the board
+and the hint below both, so the board gets far more room. Everything in the top
+bar shares one text size and style, on one row wherever it fits.
 The game interrupts, warns or advises only when it applies right now: New
 (or choosing a level, which does the same) and Reset ask before discarding
 unfinished progress and never when there is nothing to lose (a fresh board or a
