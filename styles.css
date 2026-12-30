@@ -411,8 +411,10 @@ a.btn-subtle {
   line-height: 1.35;
 }
 
-.coach-next {
-  color: var(--text-muted);
+/* The Coach step always shows, so it keeps room for three lines: the board then
+   stays the same size as most steps change (R7). */
+.hint-card.is-coach .hint-text {
+  min-height: calc(3 * 1.35em);
 }
 
 .hint-actions {

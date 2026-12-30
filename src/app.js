@@ -33,7 +33,7 @@ let selectedCell = null;
 let notesMode = false;
 let lockedDigit = null;
 let activeHint = null;
-let hintTier = 1; // 0 while the Coach shows its step, before the hint's own tiers
+let hintTier = 1;
 let coachOn = false;
 let lastTick = Date.now();
 let saveTimer = null;
@@ -173,30 +173,54 @@ function renderNumberPad() {
     pad.appendChild(btn);
   }
 }
+// Text is set only when it changes, so screen readers don't repeat it on every tap.
+function setText(id, text) {
+  if (el(id).textContent !== text) el(id).textContent = text;
+}
+
+// The next hint for the board as it is now, worked out once per change.
+let coachHint = null;
+let coachHintFor = null;
+function currentCoachHint() {
+  if (coachHintFor !== state) {
+    coachHint = getNextHumanHint(state);
+    coachHintFor = state;
+  }
+  return coachHint;
+}
+
+// R3: with the Coach on, the step to try now shows whenever no hint is open.
+function renderCoach(hint) {
+  const step = getCoachStep(hint);
+  setText('hintBadge', step ? step.title : 'Coach');
+  setText('hintTierLabel', step ? 'Coach: step ' + step.number + ' of ' + step.total : '');
+  setText('hintText', step
+    ? step.look
+    : hint.category === 'error'
+      ? 'Something needs fixing. Tap Hint to see what.'
+      : 'None of these steps will work right now. Tap Hint for help.');
+}
+
 function renderHintDrawer() {
   const card = el('hintCard');
-  if (!activeHint) {
-    card.classList.add('hidden');
-    return;
-  }
-  card.classList.remove('hidden');
-  const coach = hintTier === 0 ? getCoachStep(activeHint) : null;
-  el('hintBadge').textContent = activeHint.title;
-  el('hintTierLabel').textContent = coach
-    ? 'Coach: step ' + coach.number + ' of ' + coach.total
-    : 'Tier ' + hintTier + ' of 4';
+  const coach = !activeHint && coachOn && state.status !== 'won' ? currentCoachHint() : null;
+  card.classList.toggle('hidden', !activeHint && !coach);
+  card.classList.toggle('is-coach', Boolean(coach));
+  el('coachStepsBtn').classList.toggle('hidden', !coach);
+  el('closeHintBtn').classList.toggle('hidden', Boolean(coach));
+  el('hintActions').classList.toggle('hidden', Boolean(coach));
+  if (coach) renderCoach(coach);
+  if (!activeHint) return;
+
+  setText('hintBadge', activeHint.title);
+  setText('hintTierLabel', 'Tier ' + hintTier + ' of 4');
 
   const tierText = hintTier === 1
     ? activeHint.tiers.tier1
     : hintTier === 2
       ? activeHint.tiers.tier2
       : activeHint.tiers.tier3;
-  el('hintText').textContent = coach
-    ? (coach.number > 1 ? 'The easier steps find nothing right now. ' : '') + coach.look
-    : tierText;
-  el('coachNext').textContent = coach && coach.nextTitle ? 'When this finds nothing more, try: ' + coach.nextTitle + '.' : '';
-  el('coachNext').classList.toggle('hidden', !coach || !coach.nextTitle);
-  el('coachStepsBtn').classList.toggle('hidden', !coach);
+  setText('hintText', tierText);
 
   el('nextTierBtn').classList.toggle('hidden', hintTier >= 3);
   el('applyHintBtn').classList.toggle('hidden', hintTier < 3);
@@ -211,6 +235,7 @@ function renderHintDrawer() {
 // The Coach's whole order, with the step to try now marked.
 function openSteps() {
   const list = el('stepsList');
+  const now = getCoachStep(currentCoachHint());
   list.innerHTML = '';
   let number = 1;
   for (const { heading, steps } of COACH_ROUTINE) {
@@ -221,7 +246,7 @@ function openSteps() {
     for (const technique of steps) {
       const item = document.createElement('li');
       item.textContent = TECHNIQUES[technique].title;
-      if (activeHint && activeHint.technique === technique) {
+      if (now && now.technique === technique) {
         item.setAttribute('aria-current', 'step');
         item.textContent += ' (try this now)';
       }
@@ -380,9 +405,8 @@ function bindEvents() {
   el('hintBtn').addEventListener('click', () => {
     if (state.status !== 'playing') return;
     activeHint = getNextHumanHint(state);
-    // R3: the Coach comes before the hint's own tiers, but never delays a mistake.
-    hintTier = coachOn && activeHint && getCoachStep(activeHint) ? 0 : 1;
-    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, hintTier);
+    hintTier = 1;
+    state.maxHintTierUsed = Math.max(state.maxHintTierUsed, 1);
     render();
   });
 
@@ -420,11 +444,6 @@ function bindEvents() {
   el('coachBtn').addEventListener('click', () => {
     coachOn = !coachOn;
     localStorage.setItem(COACH_KEY, coachOn ? 'on' : 'off');
-    // Turning it off closes a Coach step that is showing; a normal hint stays.
-    if (!coachOn && hintTier === 0) {
-      activeHint = null;
-      hintTier = 1;
-    }
     render();
   });
   el('coachStepsBtn').addEventListener('click', openSteps);

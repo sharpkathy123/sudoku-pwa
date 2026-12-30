@@ -91,7 +91,6 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
       if (state === 'Coach open') {
         await page.click('#closeHintBtn');
         await page.click('#coachBtn');
-        await page.click('#hintBtn');
         await page.waitForSelector('#coachStepsBtn:not(.hidden)');
       }
       if (state === 'Coach list open') {
@@ -245,16 +244,22 @@ test('R7: In a real browser, a hint closes as soon as the board or notes change 
   await context.close();
 }));
 
-test('R3: In a real browser, the Coach is off until turned on, comes before the hint, and stays on after a reload (browser check)', async () => inEveryEngine(async () => {
+test('R3: In a real browser, the Coach is off until turned on, then always shows the current step when no hint is open (browser check)', async () => inEveryEngine(async () => {
   const { context, page, errors } = await openGame(SIZES.phone);
   const label = () => page.textContent('#hintTierLabel');
-  await page.click('#hintBtn');
-  assert.equal(await label(), 'Tier 1 of 4', 'the Coach is off to begin with');
-  await page.click('#closeHintBtn');
+  const text = () => page.textContent('#hintText');
+  const FIX = 'Something needs fixing. Tap Hint to see what.';
+  assert.ok(!(await page.isVisible('#hintCard')), 'the Coach is off to begin with');
   await page.click('#coachBtn');
-  await page.click('#hintBtn');
-  assert.match(await label(), /^Coach: step \d+ of 16$/);
+  assert.match(await label(), /^Coach: step \d+ of 16$/, 'the step shows without tapping Hint');
   assert.equal(await page.locator('.cell.is-hint').count(), 0, 'the Coach must not mark any square');
+  // Hint goes straight to the normal hint; closing it brings the Coach back.
+  await page.click('#hintBtn');
+  assert.equal(await label(), 'Tier 1 of 4');
+  assert.ok(!(await page.isVisible('#coachStepsBtn')), 'an open hint replaces the Coach');
+  await page.click('#closeHintBtn');
+  assert.match(await label(), /^Coach: step/, 'closing the hint brings the Coach back');
+  // The list.
   await page.click('#coachStepsBtn');
   assert.equal(await page.locator('#stepsList li').count(), 16);
   assert.equal(await page.locator('#stepsList li[aria-current]').count(), 1, 'the step to try now is marked');
@@ -263,25 +268,46 @@ test('R3: In a real browser, the Coach is off until turned on, comes before the 
   assert.equal(await page.innerHTML('#sudokuGrid'), before, 'keys must not reach the board under the list');
   await page.keyboard.press('Escape');
   assert.ok(!(await page.isVisible('#stepsModal')), 'Escape closes the list');
-  await page.click('#nextTierBtn');
-  assert.equal(await label(), 'Tier 1 of 4', 'the normal hint follows');
+  // It stays on after a reload, still without tapping Hint.
   await page.reload();
   await page.waitForFunction(() => document.querySelectorAll('#sudokuGrid > *').length === 81);
-  await page.click('#hintBtn');
-  assert.match(await label(), /^Coach:/, 'the Coach stays on after a reload');
-  // A mistake is pointed out straight away, even with the Coach on.
-  const empty = page.locator('#sudokuGrid > .cell:not(.is-given)').first();
-  await empty.click();
+  assert.match(await label(), /^Coach: step/, 'the Coach stays on after a reload');
+  // A wrong number, then a wrong note: the Coach says so at once, and clears once undone.
+  await page.locator('#sudokuGrid > .cell:not(.is-given)').first().click();
   for (const key of ['1', '2']) {
     await page.keyboard.press(key);
     if (await page.locator('.cell.is-error').count()) break;
   }
+  assert.equal(await text(), FIX, 'a wrong number');
   await page.click('#hintBtn');
   assert.equal(await page.textContent('#hintBadge'), 'Mistake to fix');
-  assert.equal(await label(), 'Tier 1 of 4', 'the Coach must not delay a mistake');
   await page.click('#closeHintBtn');
+  await page.keyboard.press('Backspace');
+  assert.match(await label(), /^Coach: step/, 'the Coach moves on once the mistake is gone');
+  await page.click('#notesBtn');
+  const notes = [];
+  for (const key of ['1', '2']) { // one of these leaves the answer out
+    await page.keyboard.press(key);
+    notes.push(await text());
+    await page.keyboard.press(key);
+  }
+  assert.ok(notes.includes(FIX), 'a note that leaves out the answer');
+  assert.match(await label(), /^Coach: step/);
+  // Play to the end on hints: the Coach keeps up with every move and closes on a win.
+  for (let i = 0; i < 300 && !(await page.isVisible('#winOverlay')); i++) {
+    const step = await page.textContent('#hintBadge');
+    await page.click('#hintBtn');
+    assert.equal(await page.textContent('#hintBadge'), step, 'the Coach and the hint must agree');
+    await page.click('#nextTierBtn');
+    await page.click('#nextTierBtn');
+    await page.click('#applyHintBtn');
+  }
+  assert.ok(await page.isVisible('#winOverlay'), 'the game finishes');
+  assert.ok(!(await page.isVisible('#hintCard')), 'nothing to coach once solved');
+  await page.click('#winNewGameBtn');
+  assert.match(await label(), /^Coach: step/, 'a new game starts with the Coach showing');
   await page.click('#coachBtn');
-  assert.equal(await page.textContent('#coachBadge'), 'OFF');
+  assert.ok(!(await page.isVisible('#hintCard')), 'turning the Coach off hides it');
   assert.deepEqual(errors, []);
   await context.close();
 }));

@@ -459,18 +459,17 @@ const COACH_STEPS = COACH_ROUTINE.flatMap((group) => group.steps);
 
 /**
  * Where a hint sits in the Coach's order, or null when it isn't a solving step
- * (a mistake to fix, or a revealed answer), so the normal hint shows instead.
+ * (a mistake to fix, or a revealed answer).
  */
 export function getCoachStep(hint) {
   const at = COACH_STEPS.indexOf(hint.technique);
   if (at < 0) return null;
-  const next = COACH_STEPS[at + 1];
   return {
+    technique: hint.technique,
     number: at + 1,
     total: COACH_STEPS.length,
     title: hint.title,
-    look: hint.look,
-    nextTitle: next ? TECHNIQUES[next].title : null
+    look: hint.look
   };
 }
 

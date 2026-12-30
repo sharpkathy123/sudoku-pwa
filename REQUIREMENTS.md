@@ -76,12 +76,13 @@ that removes a cell's answer. Note-based steps read the player's own notes,
 every applied hint changes the board or the notes, and no hint ever removes an
 answer. When no known step applies, the hint says plainly that it reveals an
 answer. A Coach switch, off until the player turns it on and remembered after a
-reload, adds a stage before the four tiers: which step of the solving order to
-try now, that the easier steps find nothing, what to look for (or, when the
-step needs notes that aren't there yet, to fill them in first), and the step
-that comes next, with the whole order one tap away. The Coach uses the hints'
-own order and never gives a number or a place, and a mistake or a revealed
-answer skips it. Every step works the same whichever way the board is turned (X-Wing
+reload, shows the step of the solving order to try now whenever no hint is
+open, and keeps it up to date after every move: the step's name and place in
+the order, and what to look for (or, when the step needs notes that aren't
+there yet, to fill them in first), with the whole order one tap away. The Coach
+uses the hints' own order and never gives a number or a place. When a number or
+note is wrong it says only that something needs fixing and to tap Hint.
+Every step works the same whichever way the board is turned (X-Wing
 in rows and in columns). The R1 level tests also play every puzzle on hints alone and fail if
 any hint changes nothing.
 
@@ -92,7 +93,7 @@ Tests:
 - R3: First hint uses visual scanning with four tiers
 - R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
 - R3: The Coach follows the hints' own order and gives away no number or place
-- R3: In a real browser, the Coach is off until turned on, comes before the hint, and stays on after a reload (browser check)
+- R3: In a real browser, the Coach is off until turned on, then always shows the current step when no hint is open (browser check)
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
 - R3: Finds a Pointing Pair when it is the first step available
@@ -158,7 +159,7 @@ leave, so the board, tools and numbers never overlap and nothing is cut off.
 The game interrupts, warns or advises only when it applies right now: New
 and Reset ask before discarding unfinished progress and never when there is
 nothing to lose (a fresh board or a finished puzzle), an open hint closes as
-soon as the board or notes change, and an offered action (such as Fill Unit
+soon as the board or notes change (and the Coach, if on, shows the new step), and an offered action (such as Fill Unit
 Notes) shows only when it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every

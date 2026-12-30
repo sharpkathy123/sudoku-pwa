@@ -15,7 +15,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
   2. **Tier 2 (Region Focus):** Narrows focus to the specific Box, Row, or Column.
   3. **Tier 3 (Visual Proof):** Highlights the target cells and explains the deduction in plain English.
   4. **Tier 4 (Actionable Execution):** Applies the placement or candidate elimination with one tap.
-* **Coach (off by default):** Turn on **Coach** and each hint first shows which step of a good solving order to try now and which comes next, without giving away a number or a place.
+* **Coach (off by default):** Turn on **Coach** and the hint area always shows which step of a good solving order to try now, without giving away a number or a place. Tap **Hint** for the full hint.
 * **Supported Logical Techniques:** Full House, Cross-Hatching (Box Hidden Singles), Line Hidden Singles, Naked Singles, Pointing Pairs/Triples, Box-Line Reduction (Claiming), Naked Pairs, Hidden Pairs, and X-Wing, plus automatic mistake interception. Note-based steps read the same pencil marks you see, so every hint moves the game forward.
 * **Smart Candidate Management:** Includes a 3 x 3 positional pencil-mark micro-grid, automatic peer note cleanup on placement, localized unit note filling, and **Auto Notes** / **Clear Notes** tools that preserve manual candidate prunings.
 * **Offline-First & Persistent State:** Automatically saves your board, elapsed timer, and full Undo/Redo history locally, with a Network-First Service Worker for seamless offline play.

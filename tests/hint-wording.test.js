@@ -63,7 +63,7 @@ test("R3: The Coach follows the hints' own order and gives away no number or pla
   for (const { hint } of collectHints()) {
     const coach = getCoachStep(hint);
     if (notSteps.includes(hint.technique)) {
-      assert.equal(coach, null, hint.technique + ' must show straight away, not wait behind the Coach');
+      assert.equal(coach, null, hint.technique + ' is something to fix or reveal, not a step the Coach teaches');
       continue;
     }
     assert.equal(coach.number, steps.indexOf(hint.technique) + 1);
@@ -72,7 +72,7 @@ test("R3: The Coach follows the hints' own order and gives away no number or pla
     const look = TECHNIQUES[hint.technique].look;
     const notesFirst = hint.tiers.tier1.match(/^This step uses notes: .*Tap Auto Notes to fill them in\./);
     assert.equal(coach.look, notesFirst ? notesFirst[0] : (hint.requiresNotes ? 'Use your notes. ' : '') + look);
-    for (const text of [coach.look, coach.title, coach.nextTitle || '']) {
+    for (const text of [coach.look, coach.title]) {
       assert.doesNotMatch(text, JARGON);
       assert.doesNotMatch(text, NAMES);
       assert.doesNotMatch(text, /\b(row|column|box) \d/i);
