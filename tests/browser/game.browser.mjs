@@ -184,7 +184,7 @@ test('R7: In a real browser, the number buttons are as wide as the screen allows
   }
 }));
 
-test('R4: In a real browser, tapping a number, on the board or on its button, also highlights it in the notes (browser check)', async () => inEveryEngine(async () => {
+test('R4: In a real browser, tapping a number, on the board or on its button, or holding several, highlights them in the notes too (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.iPad);
   await page.click('#autoNotesBtn');
   await page.click('#sudokuGrid .cell.is-given');
@@ -220,6 +220,47 @@ test('R4: In a real browser, tapping a number, on the board or on its button, al
     await check(digit, 'every ' + digit + ' lights up');
     await button.click();
     assert.equal((await look(digit)).lit, 0, 'tapping the button again clears it');
+    // Press and hold adds a number; holding it again takes it away.
+    const hold = async (d) => {
+      const box = await page.locator('#numberPad .num-btn').nth(d - 1).boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(650);
+      await page.mouse.up();
+    };
+    const litNow = () => page.evaluate(() => {
+      const all = [...document.querySelectorAll('#sudokuGrid .cell.is-given, #sudokuGrid .cell.is-entry, #sudokuGrid .note-digit')].filter((e) => e.textContent.trim());
+      const lit = new Set(all.filter((e) => e.classList.contains('is-match')).map((e) => e.textContent.trim()));
+      const missed = all.some((e) => lit.has(e.textContent.trim()) && !e.classList.contains('is-match'));
+      return [...lit].sort().join('') + (missed ? ' but not everywhere' : '');
+    });
+    const labels = () => page.evaluate(() => [...document.querySelectorAll('#sudokuGrid > .cell')].map((c) => c.getAttribute('aria-label')).join());
+    const [a, b, c] = await page.evaluate(() => [...document.querySelectorAll('#numberPad .num-btn:not(.is-complete)')].slice(0, 3).map((n) => Number(n.firstChild.textContent)));
+    const tap = (d) => page.locator('#numberPad .num-btn').nth(d - 1).click();
+    await tap(a);
+    assert.match(await page.textContent('#numberTip'), /^Press and hold/, 'the tip shows how to add one');
+    await hold(b);
+    assert.equal(await litNow(), '' + a + b, 'holding adds a second number');
+    await hold(c);
+    assert.equal(await litNow(), '' + a + b + c, 'and a third');
+    await hold(b);
+    assert.equal(await litNow(), '' + a + c, 'holding it again takes it away');
+    const untouched = await labels();
+    await page.locator('#sudokuGrid > .cell:not(.is-given)').first().click();
+    assert.equal(await labels(), untouched, 'with several lit, tapping a square places nothing');
+    assert.equal(await litNow(), '' + a + c, 'and they stay lit');
+    await hold(b);
+    assert.equal(await labels(), untouched, 'holding never places, even with a square selected');
+    await page.click('#deselectBtn');
+    assert.equal(await litNow(), '', 'Deselect clears them all');
+    await tap(a);
+    await hold(b);
+    await tap(c);
+    assert.equal(await litNow(), '' + c, 'a tap goes back to just that number');
+    await page.keyboard.press('Shift+Digit' + a);
+    assert.equal(await litNow(), [a, c].sort().join(''), 'Shift with a number key adds it too');
+    await page.click('#deselectBtn');
+    assert.ok(!(await page.isVisible('#numberTip')) && await page.isVisible('#buildInfo'), 'the tip goes away');
     // Play on hints until a number is finished, then tap that number.
     const done = page.locator('#numberPad .num-btn.is-complete').first();
     for (let i = 0; i < 300 && !(await done.count()); i++) {

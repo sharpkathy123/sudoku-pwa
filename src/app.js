@@ -31,7 +31,10 @@ let state = null;
 // any square selects it rather than deselecting a square chosen for you (R7).
 let selectedCell = null;
 let notesMode = false;
-let lockedDigit = null;
+// Numbers lit up from their buttons (R4). One alone is also ready to place;
+// with several, tapping a square only selects it.
+let litDigits = [];
+const readyDigit = () => (litDigits.length === 1 ? litDigits[0] : null);
 let activeHint = null;
 let hintTier = 1;
 let coachOn = false;
@@ -68,7 +71,7 @@ function startNewGame(difficulty) {
   });
   activeHint = null;
   hintTier = 1;
-  lockedDigit = null;
+  litDigits = [];
   selectedCell = null;
   lastTick = Date.now();
   el('difficultySelect').value = diff;
@@ -86,7 +89,7 @@ function resetCurrentGame() {
   });
   activeHint = null;
   hintTier = 1;
-  lockedDigit = null;
+  litDigits = [];
   selectedCell = null;
   lastTick = Date.now();
   scheduleSave();
@@ -104,9 +107,10 @@ function renderGrid() {
   const grid = el('sudokuGrid');
   grid.innerHTML = '';
   const board = getEffectiveBoard(state);
-  // The number to highlight: the one in the selected square, or else the number
-  // button that is on (R4).
-  const litDigit = (selectedCell === null ? 0 : board[selectedCell]) || lockedDigit || 0;
+  // What to highlight: the numbers held together, or else the number in the
+  // selected square, or else the number button that is on (R4).
+  const selectedVal = selectedCell === null ? 0 : board[selectedCell];
+  const lit = litDigits.length > 1 || selectedVal === 0 ? litDigits : [selectedVal];
   const peers = selectedCell === null ? new Set() : getPeers(selectedCell);
   const hintCells = activeHint && hintTier >= 3 ? new Set(activeHint.targetCells) : new Set();
 
@@ -124,7 +128,7 @@ function renderGrid() {
     const isError = !isGiven && val !== 0 && val !== state.solution[i];
 
     if (peers.has(i)) cell.classList.add('is-peer');
-    if (litDigit !== 0 && val === litDigit) cell.classList.add('is-match');
+    if (lit.includes(val)) cell.classList.add('is-match');
     if (i === selectedCell) cell.classList.add('is-selected');
     if (hintCells.has(i)) cell.classList.add('is-hint');
     if (isError) cell.classList.add('is-error');
@@ -141,7 +145,7 @@ function renderGrid() {
         span.className = 'note-digit';
         span.textContent = state.pencilMarks[i].includes(d) ? String(d) : '';
         // The highlighted number shows in the notes too (R4).
-        if (d === litDigit && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
+        if (lit.includes(d) && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
         notesBox.appendChild(span);
       }
       cell.appendChild(notesBox);
@@ -165,7 +169,7 @@ function renderNumberPad() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'num-btn';
-    if (lockedDigit === d) btn.classList.add('is-locked');
+    if (litDigits.includes(d)) btn.classList.add('is-locked');
     if (remaining === 0) btn.classList.add('is-complete');
 
     const digitSpan = document.createElement('span');
@@ -178,9 +182,11 @@ function renderNumberPad() {
     btn.appendChild(remSpan);
     btn.addEventListener('click', () => {
       // With a square ready to fill, a finished number's button does nothing.
-      if (remaining === 0 && selectedCell !== null && state.givens[selectedCell] === 0 && lockedDigit !== d) return;
+      if (remaining === 0 && selectedCell !== null && state.givens[selectedCell] === 0 && readyDigit() !== d) return;
       handleDigitInput(d);
     });
+    btn.addEventListener('pointerdown', (e) => startHold(d, e));
+    btn.addEventListener('pointerleave', cancelHold);
     pad.appendChild(btn);
   }
 }
@@ -305,7 +311,13 @@ function fitControls(force = false) {
 function render() {
   if (!state) return;
   // R7: Deselect is offered only when something is selected.
-  el('deselectBtn').disabled = selectedCell === null && lockedDigit === null;
+  el('deselectBtn').disabled = selectedCell === null && litDigits.length === 0;
+  // A lit number brings up a tip, in the line that shows the app's date.
+  el('numberTip').textContent = litDigits.length > 1
+    ? 'With several numbers lit, tapping a square won\'t fill it.'
+    : 'Press and hold another number to highlight both.';
+  el('numberTip').classList.toggle('hidden', litDigits.length === 0);
+  el('buildInfo').classList.toggle('hidden', litDigits.length > 0);
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
@@ -343,7 +355,8 @@ function commit(nextState, { keepHint = false } = {}) {
 
 function handleCellTap(index) {
   // Tapping the selected square again deselects it and clears its highlights (R7).
-  const placing = lockedDigit !== null && remainingOf(lockedDigit) > 0;
+  const digit = readyDigit();
+  const placing = digit !== null && remainingOf(digit) > 0;
   if (index === selectedCell && !placing) {
     selectedCell = null;
     render();
@@ -351,7 +364,7 @@ function handleCellTap(index) {
   }
   selectedCell = index;
   if (placing && state.givens[index] === 0) {
-    applyDigitToCell(index, lockedDigit);
+    applyDigitToCell(index, digit);
   } else {
     render();
   }
@@ -359,17 +372,45 @@ function handleCellTap(index) {
 
 function handleDigitInput(digit) {
   if (state.status !== 'playing') return;
-  if (lockedDigit === digit) {
-    lockedDigit = null;
+  if (readyDigit() === digit) {
+    litDigits = [];
     render();
     return;
   }
   if (selectedCell === null || state.givens[selectedCell] !== 0) {
-    lockedDigit = digit;
+    litDigits = [digit];
     render();
     return;
   }
   applyDigitToCell(selectedCell, digit);
+}
+
+// Adds a number to the ones lit up, or takes it away. It never places anything.
+function toggleLitDigit(digit) {
+  if (state.status !== 'playing') return;
+  // Start from the number already highlighted by the selected square, if any.
+  const shown = selectedCell === null ? 0 : getEffectiveBoard(state)[selectedCell];
+  const from = litDigits.length === 0 && shown !== 0 && shown !== digit ? [shown] : litDigits;
+  litDigits = from.includes(digit) ? from.filter((d) => d !== digit) : [...from, digit];
+  render();
+}
+
+// Press and hold a number button to add it. Letting go early, sliding off or
+// scrolling cancels the hold, and a finished hold doesn't count as a tap too.
+const HOLD_MS = 450;
+let holdTimer = null;
+let holdDone = false;
+function startHold(digit, e) {
+  cancelHold();
+  holdDone = false;
+  if (e.button !== 0) return;
+  holdTimer = setTimeout(() => {
+    holdDone = true;
+    toggleLitDigit(digit);
+  }, HOLD_MS);
+}
+function cancelHold() {
+  clearTimeout(holdTimer);
 }
 
 function applyDigitToCell(index, digit) {
@@ -417,9 +458,18 @@ function bindEvents() {
   // Choosing a level does just what New does.
   el('difficultySelect').addEventListener('change', askForNewGame);
 
+  const pad = el('numberPad');
+  for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, cancelHold);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  // The click that ends a hold is not a tap. A keyboard press (detail 0) always counts.
+  pad.addEventListener('click', (e) => {
+    if (holdDone && e.detail !== 0) e.stopPropagation();
+    holdDone = false;
+  }, true);
+
   el('deselectBtn').addEventListener('click', () => {
     selectedCell = null;
-    lockedDigit = null;
+    litDigits = [];
     render();
   });
 
@@ -529,7 +579,10 @@ function bindEvents() {
       return;
     }
     if (!state || state.status !== 'playing') return;
-    if (e.key >= '1' && e.key <= '9') {
+    const shiftedDigit = e.shiftKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code);
+    if (shiftedDigit && !(e.key >= '1' && e.key <= '9')) {
+      toggleLitDigit(Number(e.code.slice(5))); // Shift does what press and hold does
+    } else if (e.key >= '1' && e.key <= '9') {
       handleDigitInput(Number(e.key));
     } else if (e.key === 'Escape') {
       selectedCell = null;

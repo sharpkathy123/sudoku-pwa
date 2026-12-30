@@ -119,13 +119,16 @@ whole board skips cells that already have notes, so the player's own removals
 stay. Every notes action can be undone. Tapping a number highlights it
 everywhere on the board, in the notes as well as the filled squares, whether
 it is tapped on the board or, with no square selected, on its number button. A
-finished number can be highlighted this way but is never placed.
+finished number can be highlighted this way but is never placed. Pressing and
+holding a number button (or Shift with a number key) adds that number to the
+highlight or takes it away, and a tap goes back to one; while several are
+lit, tapping a square places nothing. A short tip says so while a number is lit.
 
 Tests:
 - R4: Auto Notes fills empty cells and keeps the player's own removals
 - R4: Clear Notes empties every note and can be undone
 - R4: Placing a digit removes it from its peers' notes
-- R4: In a real browser, tapping a number, on the board or on its button, also highlights it in the notes (browser check)
+- R4: In a real browser, tapping a number, on the board or on its button, or holding several, highlights them in the notes too (browser check)
 
 ### R5. Nothing is lost
 
