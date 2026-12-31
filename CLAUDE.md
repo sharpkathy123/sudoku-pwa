@@ -14,9 +14,19 @@
 - Every word the game shows is recorded in `tests/screen-text.json`. Update it
   (`UPDATE_SCREEN_TEXT=1 node --test tests/screen-text.test.js`) only for
   wording the owner asked to change.
-- Every PR description has a "Requirements changed:" line and a "Wording
-  changed:" line, each listing what changed or saying none. A GitHub check
-  fails the PR otherwise.
+- Never remove a rule, a test, a check inside a test, or anything the README
+  describes without asking the owner first.
+- Every PR description has these lines, and a GitHub check
+  (`tools/check-pr-description.mjs`) fails the PR without them:
+  - "Requirements changed:" and "Wording changed:", each listing what changed or
+    saying none.
+  - "Removed, with the owner's OK:", naming everything removed or renamed, or
+    saying none. List a removal only once the owner has agreed to it.
+  - "README updated:" and "Root problem:", when the game changes. Each needs a
+    real answer, not just none.
+- `tools/before-done.mjs` runs when Claude is about to finish. If the game
+  changed but the requirements, tests or README didn't, it asks once: bring them
+  in line, or tell the owner why they need no change.
 
 ## Fix problems at the root, always
 
