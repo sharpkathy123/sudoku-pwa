@@ -462,6 +462,12 @@ a.btn-subtle {
   -webkit-touch-callout: none;
 }
 
+/* A tap would fill the selected square. */
+.number-pad.is-filling .num-btn:not(.is-locked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
 .num-btn.is-locked {
   background: var(--accent);
   color: var(--accent-text);
@@ -587,6 +593,11 @@ a.btn-subtle {
   }
   .number-pad {
     grid-template-columns: repeat(3, 1fr);
+  }
+  /* Room for two lines, so nothing moves when a tip takes this line's place. */
+  .build-info {
+    min-height: 2.6em;
+    line-height: 1.3;
   }
   .controls-panel > .hint-card {
     grid-column: 1 / 3;

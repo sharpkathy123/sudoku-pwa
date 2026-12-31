@@ -182,7 +182,10 @@ button is at least 44 points tall when there is room, and never under 30 when
 everything has shrunk, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. A game starts with no square
 selected; tapping the selected square again, or pressing Escape, deselects it
-and clears its highlights, and a Deselect button clears a selected number too. Light, Dark and High-Contrast themes keep text at a contrast of at
+and clears its highlights, and a Deselect button clears a selected number too.
+No number goes in by surprise: a square filled from a lit number isn't left
+selected, so tapping another number switches to it, and whenever a tap would
+fill the selected square, the number buttons are outlined and a tip says so. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -193,7 +196,7 @@ Tests:
 - R7: Every board change closes a hint that no longer applies (code check)
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: In a real browser, the keyboard can play the game (browser check)
-- R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection (browser check)
+- R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection, and switching numbers never needs it (browser check)
 - R7: Buttons are at least 44 points tall at full size and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)

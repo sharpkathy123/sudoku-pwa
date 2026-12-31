@@ -349,7 +349,7 @@ test('R4: In a real browser, tapping a number, on the board or on its button, or
   }
 }));
 
-test('R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection (browser check)', async () => inEveryEngine(async () => {
+test('R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection, and switching numbers never needs it (browser check)', async () => inEveryEngine(async () => {
   const { context, page, errors } = await openGame(SIZES.iPad);
   const highlights = () => page.evaluate(() => document.querySelectorAll('#sudokuGrid .is-selected, #sudokuGrid .is-peer, #sudokuGrid .is-match').length);
   const square = '#sudokuGrid .cell.is-given';
@@ -386,6 +386,55 @@ test('R7: In a real browser, tapping the selected square again, pressing Escape 
     await page.click('#numberPad .num-btn:not(.is-complete)');
     await page.click('#deselectBtn');
     assert.equal(await lit(), 0, 'Deselect clears both at once');
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  {
+    // Switching numbers: nothing goes in by surprise.
+    const { context, page, errors } = await openGame(SIZES.phone);
+    const { solution, empties } = await page.waitForFunction(() => {
+      const saved = JSON.parse(localStorage.getItem('sudoku_studio_active_v1'));
+      return saved && { solution: saved.solution, empties: saved.givens.map((g, i) => (g ? -1 : i)).filter((i) => i >= 0) };
+    }).then((h) => h.jsonValue());
+    const square = (i) => page.locator('#sudokuGrid > .cell').nth(i);
+    const pad = (d) => page.locator('#numberPad .num-btn').nth(d - 1);
+    const now = () => page.evaluate(() => ({
+      lit: [...document.querySelectorAll('.num-btn.is-locked')].map((b) => Number(b.firstChild.textContent)),
+      selected: document.querySelectorAll('.cell.is-selected').length,
+      outlined: document.getElementById('numberPad').classList.contains('is-filling'),
+      tip: document.getElementById('numberTip').textContent,
+      mistakes: document.getElementById('mistakeDisplay').textContent
+    }));
+    const first = empties[0];
+    const next = empties.find((i) => solution[i] !== solution[first]);
+    // Pick a number, fill a square, pick another number: it switches.
+    await pad(solution[first]).click();
+    await square(first).click();
+    assert.equal((await square(first).textContent()).trim(), String(solution[first]));
+    let m = await now();
+    assert.ok(m.selected === 0 && !m.outlined, 'the filled square is not left selected');
+    await pad(solution[next]).click();
+    m = await now();
+    assert.deepEqual(m.lit, [solution[next]], 'the next number is picked');
+    assert.equal(m.mistakes, 'Mistakes: 0');
+    // From a clue or a correct entry, a number switches too.
+    await square(first).click();
+    assert.ok(!(await now()).outlined, 'a correct square is not ready to fill');
+    await pad(solution[first] % 9 + 1).click();
+    m = await now();
+    assert.deepEqual([m.lit, m.selected], [[solution[first] % 9 + 1], 0]);
+    await page.click('#deselectBtn');
+    // Square first, then number: outlined, with a tip, and it still fills.
+    await square(next).click();
+    m = await now();
+    assert.ok(m.outlined && m.tip === 'Tapping a number fills the selected square.', 'the cue shows: ' + JSON.stringify(m));
+    await page.click('#notesBtn');
+    assert.equal((await now()).tip, 'Tapping a number notes it in the selected square.');
+    await page.click('#notesBtn');
+    await pad(solution[next]).click();
+    assert.equal((await square(next).textContent()).trim(), String(solution[next]));
+    await pad(solution[next]).click();
+    assert.deepEqual((await now()).lit, [], 'a double tap does not pick the number');
     assert.deepEqual(errors, []);
     await context.close();
   }

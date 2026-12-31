@@ -75,6 +75,8 @@
     "Solved in",
     "Something needs fixing. Tap Hint to see what.",
     "Start New Game?",
+    "Tapping a number fills the selected square.",
+    "Tapping a number notes it in the selected square.",
     "Tier",
     "Time:",
     "With several numbers lit, tapping a square won\\'t fill it.",

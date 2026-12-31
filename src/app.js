@@ -193,7 +193,7 @@ function renderNumberPad() {
     btn.appendChild(remSpan);
     btn.addEventListener('click', () => {
       // With a square ready to fill, a finished number's button does nothing.
-      if (remaining === 0 && selectedCell !== null && state.givens[selectedCell] === 0 && readyDigit() !== d) return;
+      if (remaining === 0 && selectedCell !== null && !isSettled(selectedCell) && readyDigit() !== d) return;
       handleDigitInput(d);
     });
     btn.addEventListener('pointerdown', (e) => startHold(d, e));
@@ -361,13 +361,17 @@ function render() {
   if (!state) return;
   // R7: Deselect is offered only when something is selected.
   el('deselectBtn').disabled = selectedCell === null && litDigits.length === 0;
-  // A lit number brings up a tip, in the line that shows the app's date.
-  el('numberTip').textContent = litDigits.length > 1
-    ? 'With several numbers lit, tapping a square won\'t fill it.'
-    : 'Press and hold another number to highlight both.';
-  el('numberTip').classList.toggle('hidden', litDigits.length === 0);
-  el('buildInfo').classList.toggle('hidden', litDigits.length > 0);
-  el('levelLabel').textContent = el('difficultySelect').querySelector('[value="' + state.difficulty + '"]').textContent;
+  // A lit number, or a square ready to fill, brings up a tip in the line that shows the app's date.
+  const filling = willFillSquare();
+  setText('numberTip', filling
+    ? (notesMode ? 'Tapping a number notes it in the selected square.' : 'Tapping a number fills the selected square.')
+    : litDigits.length > 1
+      ? 'With several numbers lit, tapping a square won\'t fill it.'
+      : 'Press and hold another number to highlight both.');
+  const tip = filling || litDigits.length > 0;
+  el('numberTip').classList.toggle('hidden', !tip);
+  el('buildInfo').classList.toggle('hidden', tip);
+  el('numberPad').classList.toggle('is-filling', filling);
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
@@ -403,6 +407,17 @@ function commit(nextState, { keepHint = false } = {}) {
   render();
 }
 
+// A square whose number can't change by typing: a clue, or a correct entry.
+function isSettled(index) {
+  return state.givens[index] !== 0 || state.userEntries[index] === state.solution[index];
+}
+
+// Whether tapping a number would put it (or a note) in the selected square.
+function willFillSquare() {
+  if (state.status !== 'playing' || selectedCell === null || isSettled(selectedCell)) return false;
+  return !notesMode || state.userEntries[selectedCell] === 0;
+}
+
 function handleCellTap(index) {
   // Tapping the selected square again deselects it and clears its highlights (R7).
   const digit = readyDigit();
@@ -412,12 +427,12 @@ function handleCellTap(index) {
     render();
     return;
   }
-  selectedCell = index;
-  if (placing && state.givens[index] === 0) {
-    applyDigitToCell(index, digit);
-  } else {
-    render();
-  }
+  // A square filled from a lit number isn't left selected, so tapping another
+  // number switches to it instead of going into that square (R7).
+  const before = state;
+  if (placing && !isSettled(index)) applyDigitToCell(index, digit);
+  selectedCell = state === before ? index : null;
+  render();
 }
 
 function handleDigitInput(digit) {
@@ -427,7 +442,10 @@ function handleDigitInput(digit) {
     render();
     return;
   }
-  if (selectedCell === null || state.givens[selectedCell] !== 0) {
+  if (selectedCell === null || isSettled(selectedCell)) {
+    // The same number again is a double tap, not a switch.
+    if (selectedCell !== null && state.givens[selectedCell] === 0 && state.userEntries[selectedCell] === digit) return;
+    selectedCell = null;
     litDigits = [digit];
     render();
     return;
