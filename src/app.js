@@ -22,7 +22,7 @@ import {
 } from './state.js';
 
 const STORAGE_KEY = 'sudoku_studio_active_v1';
-const THEME_KEY = 'sudoku_studio_theme_v1';
+const THEME_KEY = 'sudoku_studio_theme_v1'; // index.html reads it before the first paint
 const COACH_KEY = 'sudoku_studio_coach_v1';
 const THEMES = ['light', 'dark', 'high-contrast'];
 
@@ -702,11 +702,6 @@ function bindEvents() {
 }
 
 function init() {
-  const savedTheme = localStorage.getItem(THEME_KEY);
-  if (savedTheme && THEMES.includes(savedTheme)) {
-    document.documentElement.dataset.theme = savedTheme;
-  }
-
   coachOn = localStorage.getItem(COACH_KEY) === 'on';
 
   bindEvents();

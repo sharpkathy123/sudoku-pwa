@@ -615,9 +615,14 @@ test('R5: In a real browser, the level, mistakes, time and Coach on screen alway
   await page.keyboard.press(String(wrong));
   await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '00:00', null, { timeout: 5000 });
   assert.equal((await matches('after a mistake')).mistakes, 'Mistakes: 1');
+  await page.click('#themeBtn');
+  const theme = await page.evaluate(() => document.documentElement.dataset.theme);
+  assert.notEqual(theme, 'light', 'a theme other than the starting one is chosen');
   // Note what can be seen on every frame, from the very first.
   await page.addInitScript(() => {
     window.seen = [];
+    // The page is read but the game's own script hasn't run: the earliest it can be drawn.
+    document.addEventListener('readystatechange', () => { window.firstTheme ??= document.documentElement.dataset.theme; });
     const look = () => {
       const bar = document.querySelector('.top-bar');
       if (bar && getComputedStyle(bar).visibility === 'visible' && document.styleSheets.length) {
@@ -634,6 +639,7 @@ test('R5: In a real browser, the level, mistakes, time and Coach on screen alway
   await matches('after a reload');
   assert.equal((await page.locator('#sudokuGrid > .cell').nth(square).textContent()).trim(), '', 'the last move is kept');
   assert.deepEqual(await page.evaluate(() => [...new Set(window.seen)]), ['Hard, Mistakes: 1, ON'], 'nothing else shows first');
+  assert.equal(await page.evaluate(() => window.firstTheme), theme, 'no other theme flashes first');
   assert.deepEqual(errors, []);
   await context.close();
 }));
