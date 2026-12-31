@@ -94,7 +94,7 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 * **Smart Candidate Management:** Includes a 3 x 3 positional pencil-mark micro-grid, automatic peer note cleanup on placement, localized unit note filling, and an **Auto Notes** tool that leaves squares that already have notes alone, so your own removals stay. **Clear Notes** wipes every note, and Undo brings them back.
 * **Offline-First & Persistent State:** Automatically saves your board, elapsed timer, and full Undo/Redo history locally, with a Network-First Service Worker for seamless offline play.
 * **Number Highlighting:** Tap a number on the board, or its number button with no square selected, to light it up everywhere, notes included. Press and hold more number buttons (or Shift and a number key) to light up several at once. **Deselect** clears it. When a tap would fill the selected square, the number buttons are outlined.
-* **Accessible & Responsive:** Fits 100dvh without scrolling on iPhone, iPad, and desktop, with the buttons beside the board in squarish windows, and the board, buttons and hints shrinking together when space is short, featuring Light, Dark, and High-Contrast WCAG AA themes.
+* **Accessible & Responsive:** Fits 100dvh without scrolling on iPhone, iPad, and desktop, with the board as big as the window allows. Turn a phone or iPad on its side and everything else moves beside the board; when space is short, buttons and hints shrink to make room for it. Features Light, Dark, and High-Contrast WCAG AA themes.
 
 ---
 

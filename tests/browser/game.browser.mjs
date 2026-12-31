@@ -45,6 +45,9 @@ async function openGame(options = {}) {
   const { isMobile, ...rest } = contextOptions;
   const context = await browser.newContext(browser === browsers.WebKit ? rest : contextOptions);
   if (standalone) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  // An iPhone can report a turn before it has finished turning. With window.noResize
+  // set, the game gets no report at all. This must come before the game's own listener.
+  await context.addInitScript(() => window.addEventListener('resize', (e) => { if (window.noResize) e.stopImmediatePropagation(); }, true));
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -83,6 +86,8 @@ const FIT_SIZES = {
   'large squarish window': { viewport: { width: 900, height: 1000 }, hasTouch: true },
   'quarter iPad window': { viewport: { width: 666, height: 486 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
   'narrow iPad window': { viewport: { width: 400, height: 700 }, screen: { width: 1180, height: 820 }, hasTouch: true, standalone: true },
+  'phone on its side': { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
+  'short phone on its side': { viewport: { width: 667, height: 331 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   'short wide window': { viewport: { width: 1000, height: 560 }, screen: { width: 1366, height: 1024 }, hasTouch: true, standalone: true }
 };
 
@@ -93,8 +98,8 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
   for (const [name, options] of Object.entries(FIT_SIZES)) {
     const { context, page } = await openGame(options);
     await page.click('#autoNotesBtn');
-    await page.addStyleTag({ content: '.note-digit { font-size: max(9px, min(clamp(0.55rem, 1.5vw, 0.78rem), 2.7cqi)) !important; }' });
-    for (const state of ['hint closed', 'hint open', 'longest hint', 'Coach open', 'Coach list open', 'closed again']) {
+    await page.addStyleTag({ content: '.note-digit { font-size: max(9px, min(max(clamp(0.55rem, 1.5vw, 0.78rem), 2.2cqi), 2.7cqi)) !important; }' });
+    for (const state of ['hint closed', 'hint open', 'longest hint', 'Coach open', 'Coach list open', 'closed again', 'turned']) {
       if (state === 'hint open') {
         await page.click('#hintBtn');
         await page.waitForSelector('#hintCard:not(.hidden)');
@@ -108,6 +113,22 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         }, LONGEST);
       }
       if (state === 'closed again') await page.click('#coachBtn');
+      if (state === 'turned') {
+        await page.click('#coachBtn');
+        const { width, height } = options.viewport;
+        await page.evaluate(() => { window.noResize = true; });
+        await page.setViewportSize({ width: height, height: width });
+        await page.waitForTimeout(500);
+        // Measuring again must change nothing: the game had already noticed the turn.
+        const [noticed, measured] = await page.evaluate(() => {
+          const sizes = () => document.documentElement.style.cssText + ' board ' + document.getElementById('sudokuGrid').offsetWidth;
+          const before = sizes();
+          window.noResize = false;
+          window.dispatchEvent(new Event('resize'));
+          return [before, sizes()];
+        });
+        assert.equal(noticed, measured, name + ': the game must fit again after a turn');
+      }
       if (state === 'Coach open') {
         await page.click('#closeHintBtn');
         await page.click('#coachBtn');
@@ -151,12 +172,17 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
           }
         }
         // How far the board and the buttons have shrunk from full size.
-        const wide = window.innerWidth >= 768;
+        const layout = getComputedStyle(document.documentElement).getPropertyValue('--layout').trim();
         const space = document.querySelector('.board-space');
         const area = document.querySelector('.play-area');
-        const columns = getComputedStyle(area).display === 'grid';
-        const full = columns ? Math.min(space.clientWidth, area.clientHeight)
-          : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
+        const pad = getComputedStyle(document.querySelector('.app-shell'));
+        const room = { width: window.innerWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight),
+          height: window.innerHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom) };
+        // As big as the window allows: its full width when stacked, its full height with everything beside it.
+        const full = layout === 'side' ? Math.min(room.height, room.width - 314)
+          : Math.min(space.clientWidth, area.clientHeight);
+        // The board always fills the space it is given, up to one edge or the other.
+        const fills = board.width >= Math.min(space.clientWidth, space.clientHeight) - 1.5;
         // Every button shares one text size and weight. The tools may be smaller, but only if the next size up wouldn't fit.
         const seen = (e) => e.offsetParent !== null;
         const styles = new Set([...document.querySelectorAll('.top-bar button, .top-bar a, .top-bar .metric, .top-bar #levelLabel, .top-bar .notes-badge, .hint-card button')].filter(seen)
@@ -186,7 +212,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
           root.setProperty('--tool-text', toolText + 'px');
         }
         const hintCard = document.getElementById('hintCard');
-        const hintWidth = hintCard.offsetWidth === 0 || Math.abs(hintCard.offsetWidth - (columns ? area.clientWidth : hintCard.parentElement.clientWidth)) <= 1;
+        const hintWidth = hintCard.offsetWidth === 0 || Math.abs(hintCard.offsetWidth - (layout === 'columns' ? area.clientWidth : hintCard.parentElement.clientWidth)) <= 1;
         // The hint card holds text, so it counts for overlaps too.
         const card = document.getElementById('hintCard').getBoundingClientRect();
         const covered = card.height > 0 && [board, ...[...document.querySelectorAll('.tool-btn, .num-btn')].map((e) => e.getBoundingClientRect())]
@@ -202,7 +228,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         }).length;
         const shrunk = { board: board.width / full, button: document.getElementById('eraseBtn').getBoundingClientRect().height / 44 };
         const inside = document.getElementById('buildInfo').getBoundingClientRect().bottom <= window.innerHeight + 1;
-        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], clockMoves: places.size > 1, toolsSpill, toolsTooSmall, hintWidth, barRows, covered, cutNotes };
+        return { fits, offScreen, small, spill, overlaps, shrunk, inside, layout, fills, styles: [...styles], clockMoves: places.size > 1, toolsSpill, toolsTooSmall, hintWidth, barRows, covered, cutNotes };
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
@@ -216,9 +242,13 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
       assert.ok(!report.toolsSpill, where + ': a tool\'s word does not fit its button');
       assert.ok(!report.toolsTooSmall, where + ': the tools\' text could match the other buttons better');
       assert.ok(report.hintWidth, where + ': the hint must use the full width');
-      assert.equal(report.columns, /squarish|quarter/.test(name), where + ': tools go beside the board only in squarish windows');
+      const size = page.viewportSize();
+      const shape = size.width / size.height;
+      assert.equal(report.layout, size.width < 520 || shape < 0.8 ? 'stack' : shape < 1.3 ? 'columns' : 'side', where + ': the layout for this shape');
+      assert.ok(report.fills, where + ': the board leaves room unused');
+      if (state === 'hint closed') assert.ok(report.shrunk.board >= 0.97, where + ': the board could be bigger: ' + JSON.stringify(report.shrunk));
       // Only where a device's letters are so wide that even the smallest text won't fit may it take another row.
-      const mostRows = options.viewport.width >= 520 ? 1 : 2;
+      const mostRows = report.layout === 'side' || size.width < 520 ? 2 : 1;
       assert.ok(report.barRows <= mostRows || report.styles[0].startsWith('11px'), where + ': the top bar takes ' + report.barRows + ' rows at ' + report.styles);
       assert.ok(report.inside, where + ': the controls run past the bottom');
       // Everything shrinks together until the buttons reach their smallest size; even then the board stays usable.
@@ -239,7 +269,7 @@ test('R7: In a real browser, the number buttons are as wide as the screen allows
       const pad = document.getElementById('numberPad').getBoundingClientRect();
       const panel = document.querySelector('.controls-panel').getBoundingClientRect();
       const column = getComputedStyle(area).display === 'grid' && document.querySelector('.tools').getBoundingClientRect().width;
-      return { column, beside: getComputedStyle(area).flexDirection === 'row', pad: pad.width, area: area.clientWidth, panel: panel.width };
+      return { column, beside: getComputedStyle(document.documentElement).getPropertyValue('--layout').trim() === 'side', pad: pad.width, area: area.clientWidth, panel: panel.width };
     });
     // Below the board the buttons span the whole width; beside it they fill their column.
     const room = m.column || (m.beside ? m.panel : m.area);

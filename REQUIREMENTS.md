@@ -165,15 +165,18 @@ Tests:
 
 ### R7. Easy to read and safe to tap
 
-Nothing sits under the notch, the home bar or the iPad window buttons. In any
-window, however small or short, everything shrinks together to fit: the board
-never shrinks more than the buttons and text do, until they reach 70% of full
-size, so the board, tools and numbers never overlap and nothing is cut off,
-notes included. In a squarish window the tools and numbers sit beside the board
-and the hint below both, so the board gets far more room. The hint uses the
-full width it has. Every button shares one text size and style (the tools go
+Nothing sits under the notch, the home bar or the iPad window buttons. The board
+comes first: in any window it is as big as it can be, up to the window's edges.
+A tall window stacks everything; a squarish one puts the tools and numbers
+beside the board and the hint below both; a wide one, such as a phone on its
+side, gives the board the full height and puts everything else beside it.
+Buttons and text shrink to make room, to 70% of full size at most, and the
+board never shrinks more than they do until then. The board, hint, tools and
+numbers never overlap and nothing is cut off, notes included, also right after
+the device is turned; only in a very short window does a long hint scroll. The
+hint uses the full width it has. Every button shares one text size and style (the tools go
 smaller only where their words wouldn't fit), and the top bar takes one row
-wherever it fits and never moves as the clock ticks.
+wherever it fits (two on a phone or beside the board) and never moves as the clock ticks.
 The game interrupts, warns or advises only when it applies right now: New
 (or choosing a level, which does the same) and Reset ask before discarding
 unfinished progress and never when there is nothing to lose (a fresh board or a
