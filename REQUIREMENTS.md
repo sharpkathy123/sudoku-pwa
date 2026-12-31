@@ -134,14 +134,17 @@ Tests:
 
 ### R5. Nothing is lost
 
-The game saves after every change and comes back as it was after a reload,
-including the timer and the full undo and redo history. The timer counts
+The game saves after every change and whenever the player leaves, and comes back as it was after a reload,
+including the timer and the full undo and redo history. What the screen says
+about the game (level, mistakes, time, Coach) is always that game's own, from
+the first moment it shows. The timer counts
 only while the game is in view. Saved games carry a
 version number so a future update can't load them wrongly.
 
 Tests:
 - R5: A saved game comes back with its undo and redo history
 - R5: A saved game from another version is not loaded
+- R5: In a real browser, the level, mistakes, time and Coach on screen always match the game, also after a reload (browser check)
 - R5: In a real browser, the timer counts only while the game is in view (browser check)
 
 ### R6. Always available, always current

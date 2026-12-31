@@ -44,13 +44,14 @@ let pendingConfirmAction = null;
 
 const el = (id) => document.getElementById(id);
 
+function saveNow() {
+  clearTimeout(saveTimer);
+  if (state) localStorage.setItem(STORAGE_KEY, serializeState(state));
+}
+
 function scheduleSave() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (state) {
-      localStorage.setItem(STORAGE_KEY, serializeState(state));
-    }
-  }, 150);
+  saveTimer = setTimeout(saveNow, 150);
 }
 
 function formatTime(ms) {
@@ -372,6 +373,7 @@ function render() {
   el('numberTip').classList.toggle('hidden', !tip);
   el('buildInfo').classList.toggle('hidden', tip);
   el('numberPad').classList.toggle('is-filling', filling);
+  el('levelLabel').textContent = el('difficultySelect').querySelector('[value="' + state.difficulty + '"]').textContent;
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
@@ -640,7 +642,10 @@ function bindEvents() {
     if (document.hidden && state && state.status === 'playing') {
       setPaused(true);
     }
+    if (document.hidden) saveNow();
   });
+  // R5: the last move and the time since it are kept however the page is left.
+  window.addEventListener('pagehide', saveNow);
 
   document.addEventListener('keydown', (e) => {
     if (!el('stepsModal').classList.contains('hidden')) {
@@ -719,6 +724,8 @@ function init() {
 
   showBuildStamp();
   watchWindowedMode();
+  // R5: only now does the screen show this game and not the page's starting values.
+  document.body.classList.add('is-ready');
 
   if ('serviceWorker' in navigator) {
     // When a new version's service worker takes over, reload once so the page

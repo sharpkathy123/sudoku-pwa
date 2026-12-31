@@ -582,6 +582,62 @@ test('R3: In a real browser, the Coach is off until turned on, then always shows
   await context.close();
 }));
 
+test('R5: In a real browser, the level, mistakes, time and Coach on screen always match the game, also after a reload (browser check)', async () => inEveryEngine(async () => {
+  const { context, page, errors } = await openGame(SIZES.phone);
+  // What the screen says, next to what the saved game says.
+  const matches = async (where) => {
+    await page.waitForTimeout(400); // the game saves shortly after a change
+    const { shown, saved } = await page.evaluate(() => {
+      const text = (id) => document.getElementById(id).textContent.trim();
+      const game = JSON.parse(localStorage.getItem('sudoku_studio_active_v1'));
+      return {
+        shown: { level: text('levelLabel').toLowerCase(), menu: document.getElementById('difficultySelect').value,
+          mistakes: text('mistakeDisplay'), coach: text('coachBadge') },
+        saved: { level: game.difficulty, menu: game.difficulty, mistakes: 'Mistakes: ' + game.mistakeCount,
+          coach: localStorage.getItem('sudoku_studio_coach_v1') === 'on' ? 'ON' : 'OFF' }
+      };
+    });
+    assert.deepEqual(shown, saved, where);
+    return shown;
+  };
+  await page.click('#coachBtn');
+  for (const level of ['easy', 'hard', 'expert', 'medium', 'hard']) {
+    await page.selectOption('#difficultySelect', level);
+    assert.equal((await matches('after choosing ' + level)).level, level);
+  }
+  // One wrong number, then a reload whose script comes late.
+  const { square, wrong } = await page.evaluate(() => {
+    const game = JSON.parse(localStorage.getItem('sudoku_studio_active_v1'));
+    const i = game.givens.indexOf(0);
+    return { square: i, wrong: game.solution[i] % 9 + 1 };
+  });
+  await page.locator('#sudokuGrid > .cell').nth(square).click();
+  await page.keyboard.press(String(wrong));
+  await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '00:00', null, { timeout: 5000 });
+  assert.equal((await matches('after a mistake')).mistakes, 'Mistakes: 1');
+  // Note what can be seen on every frame, from the very first.
+  await page.addInitScript(() => {
+    window.seen = [];
+    const look = () => {
+      const bar = document.querySelector('.top-bar');
+      if (bar && getComputedStyle(bar).visibility === 'visible' && document.styleSheets.length) {
+        window.seen.push(['levelLabel', 'mistakeDisplay', 'coachBadge'].map((id) => document.getElementById(id)?.textContent.trim()).join(', ')
+          + (document.getElementById('timerDisplay')?.textContent === '00:00' ? ', 00:00' : ''));
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // The last move comes right before leaving, too soon for the usual save.
+  await page.evaluate(() => { document.getElementById('eraseBtn').click(); location.reload(); });
+  await page.waitForFunction(() => window.seen && document.querySelectorAll('#sudokuGrid > *').length === 81);
+  await matches('after a reload');
+  assert.equal((await page.locator('#sudokuGrid > .cell').nth(square).textContent()).trim(), '', 'the last move is kept');
+  assert.deepEqual(await page.evaluate(() => [...new Set(window.seen)]), ['Hard, Mistakes: 1, ON'], 'nothing else shows first');
+  assert.deepEqual(errors, []);
+  await context.close();
+}));
+
 test('R5: In a real browser, the timer counts only while the game is in view (browser check)', async () => inEveryEngine(async () => {
   const { context, page } = await openGame(SIZES.desktop);
   await page.waitForFunction(() => document.getElementById('timerDisplay').textContent !== '00:00', null, { timeout: 5000 });

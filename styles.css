@@ -100,6 +100,12 @@ html, body {
   gap: calc(8px * var(--ui-scale));
 }
 
+/* The page starts with made-up values (Medium, 00:00); keep them out of sight
+   until the player's own game is in place (R5). */
+body:not(.is-ready) .app-shell {
+  visibility: hidden;
+}
+
 .top-bar {
   display: flex;
   justify-content: space-between;
