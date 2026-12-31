@@ -51,6 +51,8 @@ A zero-dependency, offline-capable Progressive Web App (PWA) for Sudoku, enginee
 * **src/expert-bank.js** — Expert puzzles found ahead of time by **tools/find-expert-puzzles.mjs**; each needs an X-Wing.
 * **icons/** — App icons for the home screen and browser tab (see icons/README.md).
 * **tests/*.test.js** — Automated requirements traceability test suite powered by Node.js. Technique tests use real mid-game boards where the technique is the first available step, and progress tests play whole puzzles on hints alone at every level.
+* **tools/check-pr-description.mjs** — GitHub check that every pull request lists its changes, what it removes and the root problem.
+* **tools/before-done.mjs** — Reminds Claude to update the requirements, tests and README before finishing (set up in **.claude/settings.json**).
 
 ---
 

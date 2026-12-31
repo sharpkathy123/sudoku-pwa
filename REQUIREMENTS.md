@@ -183,11 +183,16 @@ A change touches only what the owner asked for. The words the game shows (the
 screen, its buttons and messages, and every kind of hint) are recorded in one
 list, and the checks fail on any change to them until the list is updated on
 purpose. Every pull request says which requirements and which wording it
-changes, or says none, so the owner approves each one.
+changes, and names every rule, test and README section or feature it removes,
+so the owner approves each one. One that changes the game also says how the
+README was kept in line and what the root problem was. Claude can't finish
+without being asked about it when the game changed but the requirements, tests
+or README didn't.
 
 Tests:
 - R8: The words the game shows match the recorded list
-- R8: A PR must list every requirement and wording change it makes (PR check)
+- R8: A PR must list every requirement and wording change, everything it removes, the README and the root problem (PR check)
+- R8: Claude is stopped before finishing when the game changed but the requirements, tests or README did not
 
 ---
 
