@@ -71,6 +71,8 @@
    shrink along with the board. 1 is full size. */
 :root {
   --ui-scale: 1;
+  --button-text: 14px; /* every button; app.js lowers it until the top bar fits */
+  --tool-text: 14px; /* the same, or less where the tools are too narrow for it */
 }
 
 html, body {
@@ -115,7 +117,8 @@ html, body {
 
 select, button, a.btn-subtle {
   font: inherit;
-  font-size: max(12px, calc(1rem * var(--ui-scale)));
+  font-size: var(--button-text);
+  font-weight: 600;
   min-height: calc(44px * var(--ui-scale));
   border-radius: 8px;
   border: 1px solid var(--border-thin);
@@ -138,7 +141,7 @@ a.btn-subtle {
 
 /* R7: everything in the top bar shares one text size and style. */
 .top-bar .btn-subtle, .top-bar .metric {
-  font-size: var(--bar-text);
+  font-size: var(--button-text);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -148,18 +151,13 @@ a.btn-subtle {
   gap: 4px;
   padding: 0 var(--bar-pad);
 }
-.top-bar .notes-badge {
-  font-size: inherit;
-  font-weight: inherit;
-}
 /* app.js lowers this just enough for the bar to fit, whatever font the device
    uses. */
 .top-bar {
-  --bar-text: 14px;
-  --bar-pad: calc(var(--bar-text) * 0.55);
+  --bar-pad: calc(var(--button-text) * 0.55);
 }
 .top-bar, .session-controls, .status-metrics {
-  gap: calc(var(--bar-text) * 0.4);
+  gap: calc(var(--button-text) * 0.4);
 }
 /* If a device's letters are wider still, a button moves down, never off screen. */
 .session-controls, .status-metrics {
@@ -360,15 +358,11 @@ a.btn-subtle {
 .tools > * {
   width: 100%;
 }
-.hint-card, .tool-bar, .build-info {
+.tool-bar, .build-info {
   max-width: 440px;
 }
 .controls-panel > * {
   width: 100%;
-}
-/* When things shrink, the hint widens into any spare room, so it needs fewer lines. */
-.controls-panel > .hint-card {
-  max-width: calc(440px + (1 - var(--ui-scale)) * 1000px);
 }
 
 @media (min-width: 768px) and (orientation: landscape) {
@@ -392,8 +386,7 @@ a.btn-subtle {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: max(10px, calc(0.72rem * var(--ui-scale)));
-  font-weight: 600;
+  font-size: var(--tool-text);
   padding: 2px;
   text-align: center;
   line-height: 1.15;
@@ -405,7 +398,6 @@ a.btn-subtle {
   }
   .tool-btn {
     padding: 2px 0;
-    font-size: 10px;
   }
 }
 
@@ -421,8 +413,8 @@ a.btn-subtle {
 }
 
 .notes-badge {
-  font-size: max(9px, calc(0.65rem * var(--ui-scale)));
-  font-weight: 800;
+  font-size: inherit;
+  font-weight: inherit;
   padding: calc(1px * var(--ui-scale)) 4px;
   border-radius: 4px;
   background: rgba(128, 128, 128, 0.25);
@@ -510,7 +502,17 @@ a.btn-subtle {
   color: var(--text-muted);
 }
 
+/* The Coach's Hint button sits at the end of its text. */
+.hint-body {
+  display: flex;
+  gap: 8px;
+}
+.hint-body > button {
+  align-self: flex-end;
+}
+
 .hint-text {
+  flex: 1;
   font-size: max(11px, calc(0.88rem * var(--ui-scale)));
   line-height: 1.35;
 }
@@ -531,14 +533,12 @@ a.btn-subtle {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
-  font-weight: 700;
 }
 
 .btn-danger {
   background: var(--danger);
   color: #ffffff;
   border-color: var(--danger);
-  font-weight: 700;
 }
 
 .btn-icon {
@@ -581,7 +581,6 @@ a.btn-subtle {
   .controls-panel > .hint-card {
     grid-column: 1 / 3;
     grid-row: 2;
-    max-width: none;
   }
 }
 

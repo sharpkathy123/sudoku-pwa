@@ -45,12 +45,13 @@ Tests:
 
 ### R2. The game knows right from wrong
 
-Clues can't be changed. Any entry that differs from the solution counts as a
+Clues can't be changed, and a correct entry can be erased but not replaced by a
+wrong number. Any entry that differs from the solution counts as a
 mistake, even with no visible clash. The game is won when all 81 cells match
 the solution.
 
 Tests:
-- R2: Clues cannot be changed
+- R2: Clues cannot be changed, and a correct entry cannot be replaced by a wrong number
 - R2: A wrong entry counts as a mistake even with no visible clash
 - R2: Peer clashes are detected and a complete correct board wins
 
@@ -80,7 +81,8 @@ answer. A Coach switch, off until the player turns it on and remembered after a
 reload, shows the step of the solving order to try now whenever no hint is
 open, and keeps it up to date after every move: the step's name and place in
 the order, and what to look for (or, when the step needs notes that aren't
-there yet, to fill them in first), with the whole order one tap away. The Coach
+there yet, to fill them in first), with the whole order and the hint itself one
+tap away. The Coach
 uses the hints' own order and never gives a number or a place. When a number or
 note is wrong it says only that something needs fixing and to tap Hint.
 Every step works the same whichever way the board is turned (X-Wing
@@ -164,8 +166,10 @@ window, however small or short, everything shrinks together to fit: the board
 never shrinks more than the buttons and text do, until they reach 70% of full
 size, so the board, tools and numbers never overlap and nothing is cut off,
 notes included. In a squarish window the tools and numbers sit beside the board
-and the hint below both, so the board gets far more room. Everything in the top
-bar shares one text size and style, on one row wherever it fits.
+and the hint below both, so the board gets far more room. The hint uses the
+full width it has. Every button shares one text size and style (the tools go
+smaller only where their words wouldn't fit), and the top bar takes one row
+wherever it fits.
 The game interrupts, warns or advises only when it applies right now: New
 (or choosing a level, which does the same) and Reset ask before discarding
 unfinished progress and never when there is nothing to lose (a fresh board or a

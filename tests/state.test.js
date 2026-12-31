@@ -10,11 +10,24 @@ GIVENS[0] = 5; // Cell 0 is a read-only given
 const SOLUTION = Array.from({ length: 81 }, (_, i) => (i % 9) + 1);
 SOLUTION[0] = 5;
 
-test('R2: Clues cannot be changed', () => {
+test('R2: Clues cannot be changed, and a correct entry cannot be replaced by a wrong number', () => {
   let state = createInitialGameState({ puzzleId: 'p1', givens: GIVENS, solution: SOLUTION });
   state = applyMove(state, { type: 'SET_DIGIT', index: 0, digit: 9 });
   assert.equal(state.givens[0], 5);
   assert.equal(state.userEntries[0], 0, 'Player cannot overwrite a given cell');
+
+  // A correct entry stays, and trying to replace it is not a mistake.
+  const right = SOLUTION[1];
+  const wrong = right === 9 ? 1 : 9;
+  state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: right });
+  const kept = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: wrong });
+  assert.equal(kept, state, 'nothing changes: the entry, the mistakes and the undo history all stay');
+  // It can still be erased, and a wrong entry can still be replaced.
+  state = applyMove(state, { type: 'ERASE', index: 1 });
+  assert.equal(state.userEntries[1], 0);
+  state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: wrong });
+  state = applyMove(state, { type: 'SET_DIGIT', index: 1, digit: right });
+  assert.equal(state.userEntries[1], right);
 });
 
 test("R4: Placing a digit removes it from its peers' notes", () => {

@@ -224,6 +224,7 @@ function renderHintDrawer() {
   card.classList.toggle('hidden', !activeHint && !coach);
   card.classList.toggle('is-coach', Boolean(coach));
   el('coachStepsBtn').classList.toggle('hidden', !coach);
+  el('coachHintBtn').classList.toggle('hidden', !coach);
   el('closeHintBtn').classList.toggle('hidden', Boolean(coach));
   el('hintActions').classList.toggle('hidden', Boolean(coach));
   if (coach) renderCoach(coach);
@@ -289,24 +290,20 @@ function closeSteps() {
 const MIN_UI_SCALE = 0.7;
 let fittedFor = '';
 
-// R7: the largest text at which the top bar takes one row, or two on a phone.
+// R7: every button shares one text size: the largest at which the top bar takes
+// one row, or two on a phone. The tools match it unless their words don't fit.
 const MIN_BAR_TEXT = 11;
+const MIN_TOOL_TEXT = 10;
 function fitTopBar(scale) {
   const bar = document.querySelector('.top-bar');
   const rows = window.innerWidth >= 520 ? 1 : 2;
   for (let size = Math.max(MIN_BAR_TEXT, Math.round(14 * scale)); size >= MIN_BAR_TEXT; size--) {
-    bar.style.setProperty('--bar-text', size + 'px');
+    document.documentElement.style.setProperty('--button-text', size + 'px');
     if (bar.offsetHeight < (rows + 0.6) * 44 * scale) return;
   }
 }
 
-function fitControls(force = false) {
-  // Only the window, the hint card and the words in the top bar change how much room there is.
-  const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
-    el('nextTierBtn').className, el('fillNotesBtn').className, el('levelLabel').textContent,
-    el('mistakeDisplay').textContent, el('timerDisplay').textContent.length].join('|');
-  if (!force && now === fittedFor) return;
-  fittedFor = now;
+function fitScale() {
   const root = document.documentElement;
   const wide = window.innerWidth >= 768;
   for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
@@ -324,6 +321,28 @@ function fitControls(force = false) {
       ? tools.offsetHeight <= space.clientHeight
       : document.querySelector('.controls-panel').offsetHeight <= area.clientHeight;
     if (fits && el('sudokuGrid').offsetWidth >= full * percent / 100 - 1) return;
+  }
+}
+
+function fitControls(force = false) {
+  // Only the window, the hint card and the words in the top bar change how much room there is.
+  const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
+    el('nextTierBtn').className, el('fillNotesBtn').className, el('levelLabel').textContent,
+    el('mistakeDisplay').textContent, el('timerDisplay').textContent.length].join('|');
+  if (!force && now === fittedFor) return;
+  fittedFor = now;
+  document.documentElement.style.setProperty('--tool-text', MIN_TOOL_TEXT + 'px');
+  fitScale();
+  fitToolText();
+}
+
+function fitToolText() {
+  const root = document.documentElement.style;
+  const most = 44 * parseFloat(root.getPropertyValue('--ui-scale')) + 1;
+  const tools = [...document.querySelectorAll('.tool-btn')];
+  for (let size = parseFloat(root.getPropertyValue('--button-text')); size >= MIN_TOOL_TEXT; size--) {
+    root.setProperty('--tool-text', size + 'px');
+    if (tools.every((b) => b.scrollWidth <= b.clientWidth && b.offsetHeight <= most)) return;
   }
 }
 
@@ -523,13 +542,15 @@ function bindEvents() {
     render();
   });
 
-  el('hintBtn').addEventListener('click', () => {
+  const openHint = () => {
     if (state.status !== 'playing') return;
     activeHint = getNextHumanHint(state);
     hintTier = 1;
     state.maxHintTierUsed = Math.max(state.maxHintTierUsed, 1);
     render();
-  });
+  };
+  el('hintBtn').addEventListener('click', openHint);
+  el('coachHintBtn').addEventListener('click', openHint);
 
   el('nextTierBtn').addEventListener('click', () => {
     if (!activeHint) return;

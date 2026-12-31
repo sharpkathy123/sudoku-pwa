@@ -157,10 +157,24 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         const columns = getComputedStyle(area).display === 'grid';
         const full = columns ? Math.min(space.clientWidth, area.clientHeight)
           : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
-        // Everything in the top bar shares one text size and weight.
-        const styles = new Set([...document.querySelectorAll('.top-bar button, .top-bar a, .top-bar .metric, .top-bar #levelLabel, .top-bar .notes-badge')]
+        // Every button shares one text size and weight. The tools may be smaller, but only if the next size up wouldn't fit.
+        const seen = (e) => e.offsetParent !== null;
+        const styles = new Set([...document.querySelectorAll('.top-bar button, .top-bar a, .top-bar .metric, .top-bar #levelLabel, .top-bar .notes-badge, .hint-card button')].filter(seen)
           .map((e) => getComputedStyle(e).fontSize + ' ' + getComputedStyle(e).fontWeight));
         const barRows = new Set([...document.querySelectorAll('.top-bar button, .top-bar a')].map((e) => Math.round(e.getBoundingClientRect().top))).size;
+        const root = document.documentElement.style;
+        const buttons = [...document.querySelectorAll('.tool-btn')];
+        const toolText = parseFloat(root.getPropertyValue('--tool-text'));
+        const spills = () => buttons.some((b) => b.scrollWidth > b.clientWidth || b.offsetHeight > 44 * parseFloat(root.getPropertyValue('--ui-scale')) + 1);
+        const toolsSpill = spills();
+        let toolsTooSmall = false;
+        if (toolText < parseFloat(root.getPropertyValue('--button-text'))) {
+          root.setProperty('--tool-text', toolText + 1 + 'px');
+          toolsTooSmall = !spills();
+          root.setProperty('--tool-text', toolText + 'px');
+        }
+        const hintCard = document.getElementById('hintCard');
+        const hintWidth = hintCard.offsetWidth === 0 || Math.abs(hintCard.offsetWidth - (columns ? area.clientWidth : hintCard.parentElement.clientWidth)) <= 1;
         // The hint card holds text, so it counts for overlaps too.
         const card = document.getElementById('hintCard').getBoundingClientRect();
         const covered = card.height > 0 && [board, ...[...document.querySelectorAll('.tool-btn, .num-btn')].map((e) => e.getBoundingClientRect())]
@@ -176,7 +190,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         }).length;
         const shrunk = { board: board.width / full, button: document.getElementById('eraseBtn').getBoundingClientRect().height / 44 };
         const inside = document.getElementById('buildInfo').getBoundingClientRect().bottom <= window.innerHeight + 1;
-        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], barRows, covered, cutNotes };
+        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], toolsSpill, toolsTooSmall, hintWidth, barRows, covered, cutNotes };
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
@@ -185,7 +199,10 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
       assert.deepEqual(report.overlaps, [], where + ': overlaps');
       assert.ok(!report.covered, where + ': the hint covers the board or a button');
       assert.equal(report.cutNotes, 0, where + ': notes are cut off');
-      assert.equal(report.styles.length, 1, where + ': the top bar mixes text styles: ' + report.styles);
+      assert.equal(report.styles.length, 1, where + ': buttons mix text styles: ' + report.styles);
+      assert.ok(!report.toolsSpill, where + ': a tool\'s word does not fit its button');
+      assert.ok(!report.toolsTooSmall, where + ': the tools\' text could match the other buttons better');
+      assert.ok(report.hintWidth, where + ': the hint must use the full width');
       assert.equal(report.columns, /squarish|quarter/.test(name), where + ': tools go beside the board only in squarish windows');
       // Only where a device's letters are so wide that even the smallest text won't fit may it take another row.
       const mostRows = options.viewport.width >= 520 ? 1 : 2;
@@ -436,6 +453,11 @@ test('R3: In a real browser, the Coach is off until turned on, then always shows
   await page.click('#coachBtn');
   assert.match(await label(), /^Coach: step \d+ of 16$/, 'the step shows without tapping Hint');
   assert.equal(await page.locator('.cell.is-hint').count(), 0, 'the Coach must not mark any square');
+  // The Coach's own Hint button, at the end of its text, opens the same hint.
+  await page.click('#coachHintBtn');
+  assert.equal(await label(), 'Tier 1 of 4');
+  assert.ok(!(await page.isVisible('#coachHintBtn')), 'it goes away while the hint is open');
+  await page.click('#closeHintBtn');
   // Hint goes straight to the normal hint; closing it brings the Coach back.
   await page.click('#hintBtn');
   assert.equal(await label(), 'Tier 1 of 4');
