@@ -169,7 +169,7 @@ notes included. In a squarish window the tools and numbers sit beside the board
 and the hint below both, so the board gets far more room. The hint uses the
 full width it has. Every button shares one text size and style (the tools go
 smaller only where their words wouldn't fit), and the top bar takes one row
-wherever it fits.
+wherever it fits and never moves as the clock ticks.
 The game interrupts, warns or advises only when it applies right now: New
 (or choosing a level, which does the same) and Reset ask before discarding
 unfinished progress and never when there is nothing to lose (a fresh board or a

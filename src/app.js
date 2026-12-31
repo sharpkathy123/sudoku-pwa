@@ -60,6 +60,17 @@ function formatTime(ms) {
   return mins + ':' + secs;
 }
 
+// R7: the clock keeps one width as it ticks, so the top bar never shifts. When
+// it gains a digit (100:00), the bar is fitted again.
+function showTime() {
+  const text = formatTime(state.elapsedMs);
+  const clock = el('timerDisplay');
+  const longer = clock.textContent.length !== text.length;
+  clock.textContent = text;
+  clock.style.width = text.length + 'ch';
+  if (longer) fitControls();
+}
+
 function startNewGame(difficulty) {
   const diff = difficulty || el('difficultySelect').value || 'medium';
   const puzzle = generatePuzzle(diff);
@@ -360,7 +371,7 @@ function render() {
   el('coachBtn').setAttribute('aria-pressed', String(coachOn));
   el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
-  el('timerDisplay').textContent = formatTime(state.elapsedMs);
+  showTime();
   el('notesBtn').setAttribute('aria-pressed', String(notesMode));
   el('notesBadge').textContent = notesMode ? 'ON' : 'OFF';
 
@@ -660,7 +671,7 @@ function bindEvents() {
       const now = Date.now();
       state.elapsedMs += now - lastTick;
       lastTick = now;
-      el('timerDisplay').textContent = formatTime(state.elapsedMs);
+      showTime();
     } else {
       lastTick = Date.now();
     }

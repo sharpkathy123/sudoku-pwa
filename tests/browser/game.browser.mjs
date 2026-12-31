@@ -162,6 +162,17 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         const styles = new Set([...document.querySelectorAll('.top-bar button, .top-bar a, .top-bar .metric, .top-bar #levelLabel, .top-bar .notes-badge, .hint-card button')].filter(seen)
           .map((e) => getComputedStyle(e).fontSize + ' ' + getComputedStyle(e).fontWeight));
         const barRows = new Set([...document.querySelectorAll('.top-bar button, .top-bar a')].map((e) => Math.round(e.getBoundingClientRect().top))).size;
+        // The top bar must not move as the clock ticks, whatever its digits.
+        const clock = document.getElementById('timerDisplay');
+        const time = clock.textContent;
+        const places = new Set(['11:11', '00:00', '08:48', '47:17'].map((t) => {
+          clock.textContent = t;
+          return [...document.querySelectorAll('.top-bar button, .top-bar a')].map((e) => {
+            const b = e.getBoundingClientRect();
+            return b.left.toFixed(1) + ',' + b.top.toFixed(1);
+          }).join(' ');
+        }));
+        clock.textContent = time;
         const root = document.documentElement.style;
         const buttons = [...document.querySelectorAll('.tool-btn')];
         const toolText = parseFloat(root.getPropertyValue('--tool-text'));
@@ -191,7 +202,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         }).length;
         const shrunk = { board: board.width / full, button: document.getElementById('eraseBtn').getBoundingClientRect().height / 44 };
         const inside = document.getElementById('buildInfo').getBoundingClientRect().bottom <= window.innerHeight + 1;
-        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], toolsSpill, toolsTooSmall, hintWidth, barRows, covered, cutNotes };
+        return { fits, offScreen, small, spill, overlaps, shrunk, inside, columns, styles: [...styles], clockMoves: places.size > 1, toolsSpill, toolsTooSmall, hintWidth, barRows, covered, cutNotes };
       });
       assert.ok(report.fits, where + ': the page scrolls');
       assert.deepEqual(report.offScreen, [], where + ': off screen');
@@ -201,6 +212,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
       assert.ok(!report.covered, where + ': the hint covers the board or a button');
       assert.equal(report.cutNotes, 0, where + ': notes are cut off');
       assert.equal(report.styles.length, 1, where + ': buttons mix text styles: ' + report.styles);
+      assert.ok(!report.clockMoves, where + ': the top bar moves as the clock ticks');
       assert.ok(!report.toolsSpill, where + ': a tool\'s word does not fit its button');
       assert.ok(!report.toolsTooSmall, where + ': the tools\' text could match the other buttons better');
       assert.ok(report.hintWidth, where + ': the hint must use the full width');

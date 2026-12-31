@@ -164,6 +164,16 @@ a.btn-subtle {
   flex-wrap: wrap;
 }
 
+/* Every digit takes the same width, so ticking and counting never move the bar. */
+.top-bar {
+  font-variant-numeric: tabular-nums;
+}
+#timerDisplay {
+  display: inline-block;
+  white-space: nowrap;
+  text-align: center;
+}
+
 .level-menu {
   position: relative;
   min-height: calc(44px * var(--ui-scale));
