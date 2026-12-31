@@ -3,7 +3,7 @@
 Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
 no rule, if a listed test is missing, or if the README leaves out a solving
-step. Fix problems by tightening a rule and
+step or doesn't explain a button in its How to Play section. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
 
 Run the logic checks with `node --test tests/*.test.js`. Checks that generate

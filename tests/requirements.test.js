@@ -53,4 +53,18 @@ test('R1: Requirements and tests stay in step (every rule tested, every test tie
     const short = name.replace(/^an? /, '').split(/,| \(/)[0].toLowerCase();
     assert.ok(readme.includes(short), 'README.md does not mention ' + short);
   }
+  // Its How to Play section explains every button and level, by the name on the screen.
+  const guide = readme.slice(readme.indexOf('## how to play'), readme.indexOf('## installing'));
+  const page = readFileSync(new URL('index.html', root), 'utf8');
+  const controls = [...page.matchAll(/<(button|option|a)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, , attributes, inside]) => {
+    const words = inside.replace(/<span[\s\S]*?<\/span>/g, '').replace(/&[^;]+;/g, '').trim();
+    return words || (attributes.match(/aria-label="([^"]+)"/) || [])[1]; // a button with only a symbol
+  });
+  assert.equal(controls.length, (page.match(/<(button|option|a)\b/g) || []).length, 'every button was read');
+  for (const name of controls) {
+    assert.ok(name && guide.includes('**' + name.toLowerCase() + '**'), 'README.md, How to Play, does not explain the button "' + name + '"');
+  }
+  // The number buttons are the only ones made in code, so none can be missed above.
+  const code = readFileSync(new URL('src/app.js', root), 'utf8');
+  assert.equal((code.match(/createElement\('button'\)|<button/g) || []).length, 1, 'put new buttons in index.html, where the README check sees them');
 });
