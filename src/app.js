@@ -811,7 +811,13 @@ function watchWindowedMode() {
   window.addEventListener('resize', update);
   // A phone can report a turn before it has finished turning, so things are sized
   // when the room for them really changes, not only when the browser says so.
-  new ResizeObserver(update).observe(document.querySelector('.app-shell'));
+  // Safari may update the screen's size a moment later still, so look once more.
+  let settle = null;
+  new ResizeObserver(() => {
+    update();
+    clearTimeout(settle);
+    settle = setTimeout(update, 150);
+  }).observe(document.querySelector('.app-shell'));
 }
 
 init();

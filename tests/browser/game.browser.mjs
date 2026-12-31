@@ -118,7 +118,7 @@ test('R7: In a real browser, the game fits phone, iPad, desktop and small window
         const { width, height } = options.viewport;
         await page.evaluate(() => { window.noResize = true; });
         await page.setViewportSize({ width: height, height: width });
-        await page.waitForTimeout(200);
+        await page.waitForTimeout(500);
         // Measuring again must change nothing: the game had already noticed the turn.
         const [noticed, measured] = await page.evaluate(() => {
           const sizes = () => document.documentElement.style.cssText + ' board ' + document.getElementById('sudokuGrid').offsetWidth;
