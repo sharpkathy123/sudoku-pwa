@@ -20,9 +20,24 @@ jobs:
         with:
           node-version: '22'
       - name: Install Playwright and Chromium
+        # This normally takes under a minute, but a download server is sometimes so
+        # slow that the whole job runs out of time. So each part gets three tries of
+        # three minutes. What was already downloaded is kept, and after a slow try
+        # the system packages come from Ubuntu's own server, not GitHub's nearby copy.
         run: |
-          npm install --no-save --no-package-lock playwright@1
-          npx playwright install --with-deps chromium webkit
+          LIMIT=180
+          try() {
+            for n in 1 2 3; do
+              "$@" && return 0
+              echo "::warning::Try $n of 3 failed or took over $LIMIT seconds: $*"
+              sudo dpkg --configure -a || true
+              sudo grep -rl azure.archive.ubuntu.com /etc/apt | xargs -r sudo sed -i 's/azure\.archive\.ubuntu\.com/archive.ubuntu.com/g' || true
+            done
+            return 1
+          }
+          try timeout -k 10 $LIMIT npm install --no-save --no-package-lock playwright@1
+          try sudo env "PATH=$PATH" timeout -k 10 $LIMIT npx playwright install-deps chromium webkit
+          try timeout -k 10 $LIMIT npx playwright install chromium webkit
       - name: Serve the game
         run: |
           nohup python3 -m http.server 8080 > /tmp/server.log 2>&1 &
