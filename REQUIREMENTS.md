@@ -2,7 +2,8 @@
 
 Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
-no rule, or if a listed test is missing. Fix problems by tightening a rule and
+no rule, if a listed test is missing, or if the README leaves out a solving
+step or doesn't explain a button in its How to Play section. Fix problems by tightening a rule and
 its check, not by adding one rule per bug.
 
 Run the logic checks with `node --test tests/*.test.js`. Checks that generate
@@ -44,12 +45,13 @@ Tests:
 
 ### R2. The game knows right from wrong
 
-Clues can't be changed. Any entry that differs from the solution counts as a
+Clues can't be changed, and a correct entry can be erased but not replaced by a
+wrong number. Any entry that differs from the solution counts as a
 mistake, even with no visible clash. The game is won when all 81 cells match
 the solution.
 
 Tests:
-- R2: Clues cannot be changed
+- R2: Clues cannot be changed, and a correct entry cannot be replaced by a wrong number
 - R2: A wrong entry counts as a mistake even with no visible clash
 - R2: Peer clashes are detected and a complete correct board wins
 
@@ -75,7 +77,15 @@ last step, after the move is explained. Mistakes are pointed out before anything
 that removes a cell's answer. Note-based steps read the player's own notes,
 every applied hint changes the board or the notes, and no hint ever removes an
 answer. When no known step applies, the hint says plainly that it reveals an
-answer. Every step works the same whichever way the board is turned (X-Wing
+answer. A Coach switch, off until the player turns it on and remembered after a
+reload, shows the step of the solving order to try now whenever no hint is
+open, and keeps it up to date after every move: the step's name and place in
+the order, and what to look for (or, when the step needs notes that aren't
+there yet, to fill them in first), with the whole order and the hint itself one
+tap away. The Coach
+uses the hints' own order and never gives a number or a place. When a number or
+note is wrong it says only that something needs fixing and to tap Hint.
+Every step works the same whichever way the board is turned (X-Wing
 in rows and in columns). The R1 level tests also play every puzzle on hints alone and fail if
 any hint changes nothing.
 
@@ -85,6 +95,8 @@ available, or the test checks an easier step by mistake.
 Tests:
 - R3: First hint uses visual scanning with four tiers
 - R3: Hints speak plainly to a beginner: notes explained first, no jargon, names only after the explanation
+- R3: The Coach follows the hints' own order and gives away no number or place
+- R3: In a real browser, the Coach is off until turned on, then always shows the current step when no hint is open (browser check)
 - R3: Mistakes are pointed out before any forward step
 - R3: A note that removes a needed number is caught before any deduction
 - R3: Finds a Pointing Pair when it is the first step available
@@ -107,24 +119,32 @@ Notes can be filled in for a cell, a unit or the whole board, and cleared in
 one action. Placing a digit removes it from its 20 peers' notes. Filling the
 whole board skips cells that already have notes, so the player's own removals
 stay. Every notes action can be undone. Tapping a number highlights it
-everywhere on the board, in the notes as well as the filled squares.
+everywhere on the board, in the notes as well as the filled squares, whether
+it is tapped on the board or, with no square selected, on its number button. A
+finished number can be highlighted this way but is never placed. Pressing and
+holding a number button (or Shift with a number key) adds that number to the
+highlight or takes it away, and a tap goes back to one; while several are
+lit, tapping a square places nothing. A short tip says so while a number is lit.
 
 Tests:
 - R4: Auto Notes fills empty cells and keeps the player's own removals
 - R4: Clear Notes empties every note and can be undone
 - R4: Placing a digit removes it from its peers' notes
-- R4: In a real browser, tapping a number also highlights it in the notes (browser check)
+- R4: In a real browser, tapping a number, on the board or on its button, or holding several, highlights them in the notes too (browser check)
 
 ### R5. Nothing is lost
 
-The game saves after every change and comes back as it was after a reload,
-including the timer and the full undo and redo history. The timer counts
+The game saves after every change and whenever the player leaves, and comes back as it was after a reload,
+including the timer and the full undo and redo history. What the screen says
+about the game (level, mistakes, time, Coach) is always that game's own, from
+the first moment it shows. The timer counts
 only while the game is in view. Saved games carry a
 version number so a future update can't load them wrongly.
 
 Tests:
 - R5: A saved game comes back with its undo and redo history
 - R5: A saved game from another version is not loaded
+- R5: In a real browser, the level, mistakes, time and Coach on screen always match the game, also after a reload (browser check)
 - R5: In a real browser, the timer counts only while the game is in view (browser check)
 
 ### R6. Always available, always current
@@ -145,19 +165,30 @@ Tests:
 ### R7. Easy to read and safe to tap
 
 Nothing sits under the notch, the home bar or the iPad window buttons. In any
-window, however small or short, the board shrinks to the room the controls
-leave, so the board, tools and numbers never overlap and nothing is cut off.
+window, however small or short, everything shrinks together to fit: the board
+never shrinks more than the buttons and text do, until they reach 70% of full
+size, so the board, tools and numbers never overlap and nothing is cut off,
+notes included. In a squarish window the tools and numbers sit beside the board
+and the hint below both, so the board gets far more room. The hint uses the
+full width it has. Every button shares one text size and style (the tools go
+smaller only where their words wouldn't fit), and the top bar takes one row
+wherever it fits and never moves as the clock ticks.
 The game interrupts, warns or advises only when it applies right now: New
-and Reset ask before discarding unfinished progress and never when there is
-nothing to lose (a fresh board or a finished puzzle), an open hint closes as
-soon as the board or notes change, and an offered action (such as Fill Unit
-Notes) shows only when it would change something. The number
+(or choosing a level, which does the same) and Reset ask before discarding
+unfinished progress and never when there is nothing to lose (a fresh board or a
+finished puzzle), an open hint closes as soon as the board or notes change, and
+an offered action (such as Fill Unit Notes or Deselect) is available only when
+it would change something. The number
 buttons use all the width the screen allows (the full width below the board,
 or the whole column beside it), so they are hard to miss. Every
-button is at least 44 points tall, pinch-to-zoom works, the keyboard can play
+button is at least 44 points tall when there is room, and never under 30 when
+everything has shrunk, pinch-to-zoom works, the keyboard can play
 the game, and pausing hides the board. A game starts with no square
 selected; tapping the selected square again, or pressing Escape, deselects it
-and clears its highlights. Light, Dark and High-Contrast themes keep text at a contrast of at
+and clears its highlights, and a Deselect button clears a selected number too.
+No number goes in by surprise: a square filled from a lit number isn't left
+selected, so tapping another number switches to it, and whenever a tap would
+fill the selected square, the number buttons are outlined and a tip says so. Light, Dark and High-Contrast themes keep text at a contrast of at
 least 4.5 to 1.
 
 Tests:
@@ -168,13 +199,13 @@ Tests:
 - R7: Every board change closes a hint that no longer applies (code check)
 - R7: In a real browser, a hint closes as soon as the board or notes change (browser check)
 - R7: In a real browser, the keyboard can play the game (browser check)
-- R7: In a real browser, tapping the selected square again or pressing Escape deselects it (browser check)
-- R7: Buttons are at least 44 points tall and zoom is allowed (code check)
+- R7: In a real browser, tapping the selected square again, pressing Escape or tapping Deselect clears the selection, and switching numbers never needs it (browser check)
+- R7: Buttons are at least 44 points tall at full size and zoom is allowed (code check)
 - R7: Pausing hides the board (code check)
 - R7: Every theme keeps text contrast at 4.5 to 1 or more (code check)
 - R7: In a real browser, the game fits phone, iPad, desktop and small window sizes, with a hint open or closed, without scrolling, overlaps or small buttons (browser check)
 - R7: In a real browser, the number buttons are as wide as the screen allows (browser check)
-- R7: In a real browser, pausing hides the numbers and New asks first only when there is progress (browser check)
+- R7: In a real browser, pausing hides the numbers, and New or choosing a level asks first only when there is progress (browser check)
 - R7: In a real browser, an iPad window keeps the top strip clear (browser check)
 
 ### R8. Every change is one the owner asked for

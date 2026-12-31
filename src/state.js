@@ -53,6 +53,8 @@ export function applyMove(state, action, now = Date.now()) {
   if (action.type === 'SET_DIGIT') {
     const { index, digit } = action;
     if (next.givens[index] !== 0) return state;
+    // R2: a correct number stays; it can be erased, but not replaced by a wrong one.
+    if (next.userEntries[index] === next.solution[index] && digit !== next.solution[index]) return state;
 
     recordCellChange(index, digit, []);
 

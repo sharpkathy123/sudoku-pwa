@@ -8,6 +8,9 @@
 - Before changing behaviour, read the requirement that covers it and keep to
   it. If the ask needs a requirement to change, change its text and its tests
   in the same PR, and say so.
+- Before a change is done, bring the requirements, tests and README in line with
+  it. Fold new behaviour into the rule and the test that already cover it, and
+  add a new one only when nothing existing fits.
 - Every word the game shows is recorded in `tests/screen-text.json`. Update it
   (`UPDATE_SCREEN_TEXT=1 node --test tests/screen-text.test.js`) only for
   wording the owner asked to change.

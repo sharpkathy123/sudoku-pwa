@@ -6,7 +6,10 @@ import {
   getPeers,
   generatePuzzle,
   getEffectiveBoard,
-  getNextHumanHint
+  getNextHumanHint,
+  getCoachStep,
+  COACH_ROUTINE,
+  TECHNIQUES
 } from './engine.js';
 import {
   applyMove,
@@ -20,6 +23,7 @@ import {
 
 const STORAGE_KEY = 'sudoku_studio_active_v1';
 const THEME_KEY = 'sudoku_studio_theme_v1';
+const COACH_KEY = 'sudoku_studio_coach_v1';
 const THEMES = ['light', 'dark', 'high-contrast'];
 
 let state = null;
@@ -27,22 +31,27 @@ let state = null;
 // any square selects it rather than deselecting a square chosen for you (R7).
 let selectedCell = null;
 let notesMode = false;
-let lockedDigit = null;
+// Numbers lit up from their buttons (R4). One alone is also ready to place;
+// with several, tapping a square only selects it.
+let litDigits = [];
+const readyDigit = () => (litDigits.length === 1 ? litDigits[0] : null);
 let activeHint = null;
 let hintTier = 1;
+let coachOn = false;
 let lastTick = Date.now();
 let saveTimer = null;
 let pendingConfirmAction = null;
 
 const el = (id) => document.getElementById(id);
 
+function saveNow() {
+  clearTimeout(saveTimer);
+  if (state) localStorage.setItem(STORAGE_KEY, serializeState(state));
+}
+
 function scheduleSave() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (state) {
-      localStorage.setItem(STORAGE_KEY, serializeState(state));
-    }
-  }, 150);
+  saveTimer = setTimeout(saveNow, 150);
 }
 
 function formatTime(ms) {
@@ -50,6 +59,17 @@ function formatTime(ms) {
   const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
   const secs = String(totalSec % 60).padStart(2, '0');
   return mins + ':' + secs;
+}
+
+// R7: the clock keeps one width as it ticks, so the top bar never shifts. When
+// it gains a digit (100:00), the bar is fitted again.
+function showTime() {
+  const text = formatTime(state.elapsedMs);
+  const clock = el('timerDisplay');
+  const longer = clock.textContent.length !== text.length;
+  clock.textContent = text;
+  clock.style.width = text.length + 'ch';
+  if (longer) fitControls();
 }
 
 function startNewGame(difficulty) {
@@ -63,7 +83,7 @@ function startNewGame(difficulty) {
   });
   activeHint = null;
   hintTier = 1;
-  lockedDigit = null;
+  litDigits = [];
   selectedCell = null;
   lastTick = Date.now();
   el('difficultySelect').value = diff;
@@ -81,18 +101,28 @@ function resetCurrentGame() {
   });
   activeHint = null;
   hintTier = 1;
-  lockedDigit = null;
+  litDigits = [];
   selectedCell = null;
   lastTick = Date.now();
   scheduleSave();
   render();
 }
 
+// How many of a number are still to be placed. A finished number (0 left) can
+// be highlighted but never placed.
+function remainingOf(digit) {
+  const board = getEffectiveBoard(state);
+  return Math.max(0, 9 - board.filter((v, i) => v === digit && state.solution[i] === digit).length);
+}
+
 function renderGrid() {
   const grid = el('sudokuGrid');
   grid.innerHTML = '';
   const board = getEffectiveBoard(state);
+  // What to highlight: the numbers held together, or else the number in the
+  // selected square, or else the number button that is on (R4).
   const selectedVal = selectedCell === null ? 0 : board[selectedCell];
+  const lit = litDigits.length > 1 || selectedVal === 0 ? litDigits : [selectedVal];
   const peers = selectedCell === null ? new Set() : getPeers(selectedCell);
   const hintCells = activeHint && hintTier >= 3 ? new Set(activeHint.targetCells) : new Set();
 
@@ -110,7 +140,7 @@ function renderGrid() {
     const isError = !isGiven && val !== 0 && val !== state.solution[i];
 
     if (peers.has(i)) cell.classList.add('is-peer');
-    if (selectedVal !== 0 && val === selectedVal) cell.classList.add('is-match');
+    if (lit.includes(val)) cell.classList.add('is-match');
     if (i === selectedCell) cell.classList.add('is-selected');
     if (hintCells.has(i)) cell.classList.add('is-hint');
     if (isError) cell.classList.add('is-error');
@@ -127,7 +157,7 @@ function renderGrid() {
         span.className = 'note-digit';
         span.textContent = state.pencilMarks[i].includes(d) ? String(d) : '';
         // The highlighted number shows in the notes too (R4).
-        if (selectedVal !== 0 && d === selectedVal && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
+        if (lit.includes(d) && state.pencilMarks[i].includes(d)) span.classList.add('is-match');
         notesBox.appendChild(span);
       }
       cell.appendChild(notesBox);
@@ -144,16 +174,14 @@ function renderGrid() {
 function renderNumberPad() {
   const pad = el('numberPad');
   pad.innerHTML = '';
-  const board = getEffectiveBoard(state);
 
   for (const d of DIGITS) {
-    const validCount = board.filter((v, idx) => v === d && state.solution[idx] === d).length;
-    const remaining = Math.max(0, 9 - validCount);
+    const remaining = remainingOf(d);
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'num-btn';
-    if (lockedDigit === d) btn.classList.add('is-locked');
+    if (litDigits.includes(d)) btn.classList.add('is-locked');
     if (remaining === 0) btn.classList.add('is-complete');
 
     const digitSpan = document.createElement('span');
@@ -164,26 +192,65 @@ function renderNumberPad() {
 
     btn.appendChild(digitSpan);
     btn.appendChild(remSpan);
-    btn.addEventListener('click', () => handleDigitInput(d));
+    btn.addEventListener('click', () => {
+      // With a square ready to fill, a finished number's button does nothing.
+      if (remaining === 0 && selectedCell !== null && !isSettled(selectedCell) && readyDigit() !== d) return;
+      handleDigitInput(d);
+    });
+    btn.addEventListener('pointerdown', (e) => startHold(d, e));
+    btn.addEventListener('pointerleave', cancelHold);
     pad.appendChild(btn);
   }
 }
+// Text is set only when it changes, so screen readers don't repeat it on every tap.
+function setText(id, text) {
+  if (el(id).textContent !== text) el(id).textContent = text;
+}
+
+// The next hint for the board as it is now, worked out once per change.
+let coachHint = null;
+let coachHintFor = null;
+function currentCoachHint() {
+  if (coachHintFor !== state) {
+    coachHint = getNextHumanHint(state);
+    coachHintFor = state;
+  }
+  return coachHint;
+}
+
+// R3: with the Coach on, the step to try now shows whenever no hint is open.
+function renderCoach(hint) {
+  const step = getCoachStep(hint);
+  setText('hintBadge', step ? step.title : 'Coach');
+  setText('hintTierLabel', step ? 'Coach: step ' + step.number + ' of ' + step.total : '');
+  setText('hintText', step
+    ? step.look
+    : hint.category === 'error'
+      ? 'Something needs fixing. Tap Hint to see what.'
+      : 'None of these steps will work right now. Tap Hint for help.');
+}
+
 function renderHintDrawer() {
   const card = el('hintCard');
-  if (!activeHint) {
-    card.classList.add('hidden');
-    return;
-  }
-  card.classList.remove('hidden');
-  el('hintBadge').textContent = activeHint.title;
-  el('hintTierLabel').textContent = 'Tier ' + hintTier + ' of 4';
+  const coach = !activeHint && coachOn && state.status !== 'won' ? currentCoachHint() : null;
+  card.classList.toggle('hidden', !activeHint && !coach);
+  card.classList.toggle('is-coach', Boolean(coach));
+  el('coachStepsBtn').classList.toggle('hidden', !coach);
+  el('coachHintBtn').classList.toggle('hidden', !coach);
+  el('closeHintBtn').classList.toggle('hidden', Boolean(coach));
+  el('hintActions').classList.toggle('hidden', Boolean(coach));
+  if (coach) renderCoach(coach);
+  if (!activeHint) return;
+
+  setText('hintBadge', activeHint.title);
+  setText('hintTierLabel', 'Tier ' + hintTier + ' of 4');
 
   const tierText = hintTier === 1
     ? activeHint.tiers.tier1
     : hintTier === 2
       ? activeHint.tiers.tier2
       : activeHint.tiers.tier3;
-  el('hintText').textContent = tierText;
+  setText('hintText', tierText);
 
   el('nextTierBtn').classList.toggle('hidden', hintTier >= 3);
   el('applyHintBtn').classList.toggle('hidden', hintTier < 3);
@@ -195,10 +262,122 @@ function renderHintDrawer() {
   el('fillNotesBtn').classList.toggle('hidden', !showFillNotes);
 }
 
+// The Coach's whole order, with the step to try now marked.
+function openSteps() {
+  const list = el('stepsList');
+  const now = getCoachStep(currentCoachHint());
+  list.innerHTML = '';
+  let number = 1;
+  for (const { heading, steps } of COACH_ROUTINE) {
+    const title = document.createElement('h4');
+    title.textContent = heading;
+    const items = document.createElement('ol');
+    items.start = number;
+    for (const technique of steps) {
+      const item = document.createElement('li');
+      item.textContent = TECHNIQUES[technique].title;
+      if (now && now.technique === technique) {
+        item.setAttribute('aria-current', 'step');
+        item.textContent += ' (try this now)';
+      }
+      items.appendChild(item);
+      number += 1;
+    }
+    list.append(title, items);
+  }
+  el('stepsModal').classList.remove('hidden');
+  const current = list.querySelector('[aria-current]');
+  if (current) current.scrollIntoView({ block: 'nearest' });
+  el('stepsCloseBtn').focus();
+}
+
+function closeSteps() {
+  el('stepsModal').classList.add('hidden');
+  el('coachStepsBtn').focus();
+}
+
+// R7: when room is short, everything shrinks together. The board already takes
+// whatever room the controls leave, so this finds the largest size for the
+// controls at which the board has shrunk no more than they have.
+const MIN_UI_SCALE = 0.7;
+let fittedFor = '';
+
+// R7: every button shares one text size: the largest at which the top bar takes
+// one row, or two on a phone. The tools match it unless their words don't fit.
+const MIN_BAR_TEXT = 11;
+const MIN_TOOL_TEXT = 10;
+function fitTopBar(scale) {
+  const bar = document.querySelector('.top-bar');
+  const rows = window.innerWidth >= 520 ? 1 : 2;
+  for (let size = Math.max(MIN_BAR_TEXT, Math.round(14 * scale)); size >= MIN_BAR_TEXT; size--) {
+    document.documentElement.style.setProperty('--button-text', size + 'px');
+    if (bar.offsetHeight < (rows + 0.6) * 44 * scale) return;
+  }
+}
+
+function fitScale() {
+  const root = document.documentElement;
+  const wide = window.innerWidth >= 768;
+  for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
+    root.style.setProperty('--ui-scale', String(percent / 100));
+    fitTopBar(percent / 100);
+    const space = document.querySelector('.board-space');
+    const area = document.querySelector('.play-area');
+    const tools = document.querySelector('.tools');
+    const columns = getComputedStyle(area).display === 'grid';
+    // The board's size with nothing else in its way (the limits in styles.css).
+    const full = columns
+      ? Math.min(space.clientWidth, area.clientHeight)
+      : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
+    const fits = columns
+      ? tools.offsetHeight <= space.clientHeight
+      : document.querySelector('.controls-panel').offsetHeight <= area.clientHeight;
+    if (fits && el('sudokuGrid').offsetWidth >= full * percent / 100 - 1) return;
+  }
+}
+
+function fitControls(force = false) {
+  // Only the window, the hint card and the words in the top bar change how much room there is.
+  const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
+    el('nextTierBtn').className, el('fillNotesBtn').className, el('levelLabel').textContent,
+    el('mistakeDisplay').textContent, el('timerDisplay').textContent.length].join('|');
+  if (!force && now === fittedFor) return;
+  fittedFor = now;
+  document.documentElement.style.setProperty('--tool-text', MIN_TOOL_TEXT + 'px');
+  fitScale();
+  fitToolText();
+}
+
+function fitToolText() {
+  const root = document.documentElement.style;
+  const most = 44 * parseFloat(root.getPropertyValue('--ui-scale')) + 1;
+  const tools = [...document.querySelectorAll('.tool-btn')];
+  for (let size = parseFloat(root.getPropertyValue('--button-text')); size >= MIN_TOOL_TEXT; size--) {
+    root.setProperty('--tool-text', size + 'px');
+    if (tools.every((b) => b.scrollWidth <= b.clientWidth && b.offsetHeight <= most)) return;
+  }
+}
+
 function render() {
   if (!state) return;
+  // R7: Deselect is offered only when something is selected.
+  el('deselectBtn').disabled = selectedCell === null && litDigits.length === 0;
+  // A lit number, or a square ready to fill, brings up a tip in the line that shows the app's date.
+  const filling = willFillSquare();
+  setText('numberTip', filling
+    ? (notesMode ? 'Tapping a number notes it in the selected square.' : 'Tapping a number fills the selected square.')
+    : litDigits.length > 1
+      ? 'With several numbers lit, tapping a square won\'t fill it.'
+      : 'Press and hold another number to highlight both.');
+  const tip = filling || litDigits.length > 0;
+  el('numberTip').classList.toggle('hidden', !tip);
+  el('buildInfo').classList.toggle('hidden', tip);
+  el('numberPad').classList.toggle('is-filling', filling);
+  el('levelLabel').textContent = el('difficultySelect').querySelector('[value="' + state.difficulty + '"]').textContent;
+  el('coachBtn').setAttribute('aria-pressed', String(coachOn));
+  el('coachBadge').textContent = coachOn ? 'ON' : 'OFF';
   el('mistakeDisplay').textContent = 'Mistakes: ' + state.mistakeCount;
-  el('timerDisplay').textContent = formatTime(state.elapsedMs);
+  showTime();
   el('notesBtn').setAttribute('aria-pressed', String(notesMode));
   el('notesBadge').textContent = notesMode ? 'ON' : 'OFF';
 
@@ -213,6 +392,7 @@ function render() {
   renderGrid();
   renderNumberPad();
   renderHintDrawer();
+  fitControls();
 }
 
 // R7: every change to the board or notes goes through here. An open hint
@@ -229,34 +409,78 @@ function commit(nextState, { keepHint = false } = {}) {
   render();
 }
 
+// A square whose number can't change by typing: a clue, or a correct entry.
+function isSettled(index) {
+  return state.givens[index] !== 0 || state.userEntries[index] === state.solution[index];
+}
+
+// Whether tapping a number would put it (or a note) in the selected square.
+function willFillSquare() {
+  if (state.status !== 'playing' || selectedCell === null || isSettled(selectedCell)) return false;
+  return !notesMode || state.userEntries[selectedCell] === 0;
+}
+
 function handleCellTap(index) {
   // Tapping the selected square again deselects it and clears its highlights (R7).
-  if (index === selectedCell && lockedDigit === null) {
+  const digit = readyDigit();
+  const placing = digit !== null && remainingOf(digit) > 0;
+  if (index === selectedCell && !placing) {
     selectedCell = null;
     render();
     return;
   }
-  selectedCell = index;
-  if (lockedDigit !== null && state.givens[index] === 0) {
-    applyDigitToCell(index, lockedDigit);
-  } else {
-    render();
-  }
+  // A square filled from a lit number isn't left selected, so tapping another
+  // number switches to it instead of going into that square (R7).
+  const before = state;
+  if (placing && !isSettled(index)) applyDigitToCell(index, digit);
+  selectedCell = state === before ? index : null;
+  render();
 }
 
 function handleDigitInput(digit) {
   if (state.status !== 'playing') return;
-  if (lockedDigit === digit) {
-    lockedDigit = null;
+  if (readyDigit() === digit) {
+    litDigits = [];
     render();
     return;
   }
-  if (selectedCell === null || state.givens[selectedCell] !== 0) {
-    lockedDigit = digit;
+  if (selectedCell === null || isSettled(selectedCell)) {
+    // The same number again is a double tap, not a switch.
+    if (selectedCell !== null && state.givens[selectedCell] === 0 && state.userEntries[selectedCell] === digit) return;
+    selectedCell = null;
+    litDigits = [digit];
     render();
     return;
   }
   applyDigitToCell(selectedCell, digit);
+}
+
+// Adds a number to the ones lit up, or takes it away. It never places anything.
+function toggleLitDigit(digit) {
+  if (state.status !== 'playing') return;
+  // Start from the number already highlighted by the selected square, if any.
+  const shown = selectedCell === null ? 0 : getEffectiveBoard(state)[selectedCell];
+  const from = litDigits.length === 0 && shown !== 0 && shown !== digit ? [shown] : litDigits;
+  litDigits = from.includes(digit) ? from.filter((d) => d !== digit) : [...from, digit];
+  render();
+}
+
+// Press and hold a number button to add it. Letting go early, sliding off or
+// scrolling cancels the hold, and a finished hold doesn't count as a tap too.
+const HOLD_MS = 450;
+let holdTimer = null;
+let holdDone = false;
+function startHold(digit, e) {
+  cancelHold();
+  holdDone = false;
+  if (e.button !== 0) return;
+  holdTimer = setTimeout(() => {
+    holdDone = true;
+    toggleLitDigit(digit);
+  }, HOLD_MS);
+}
+function cancelHold() {
+  clearTimeout(holdTimer);
 }
 
 function applyDigitToCell(index, digit) {
@@ -276,6 +500,8 @@ function openConfirm(title, message, onConfirm) {
 function closeConfirm() {
   pendingConfirmAction = null;
   el('confirmModal').classList.add('hidden');
+  // If the player kept their game, the menu goes back to that game's level.
+  if (state) el('difficultySelect').value = state.difficulty;
 }
 
 function setPaused(paused) {
@@ -293,10 +519,28 @@ function bindEvents() {
     else action();
   };
 
-  el('newGameBtn').addEventListener('click', () => {
+  const askForNewGame = () => {
     confirmIfProgress('Start New Game?', 'Your current board progress will be replaced.', () => {
       startNewGame(el('difficultySelect').value);
     });
+  };
+  el('newGameBtn').addEventListener('click', askForNewGame);
+  // Choosing a level does just what New does.
+  el('difficultySelect').addEventListener('change', askForNewGame);
+
+  const pad = el('numberPad');
+  for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, cancelHold);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  // The click that ends a hold is not a tap. A keyboard press (detail 0) always counts.
+  pad.addEventListener('click', (e) => {
+    if (holdDone && e.detail !== 0) e.stopPropagation();
+    holdDone = false;
+  }, true);
+
+  el('deselectBtn').addEventListener('click', () => {
+    selectedCell = null;
+    litDigits = [];
+    render();
   });
 
   el('resetBtn').addEventListener('click', () => {
@@ -329,13 +573,15 @@ function bindEvents() {
     render();
   });
 
-  el('hintBtn').addEventListener('click', () => {
+  const openHint = () => {
     if (state.status !== 'playing') return;
     activeHint = getNextHumanHint(state);
     hintTier = 1;
     state.maxHintTierUsed = Math.max(state.maxHintTierUsed, 1);
     render();
-  });
+  };
+  el('hintBtn').addEventListener('click', openHint);
+  el('coachHintBtn').addEventListener('click', openHint);
 
   el('nextTierBtn').addEventListener('click', () => {
     if (!activeHint) return;
@@ -368,6 +614,14 @@ function bindEvents() {
     commit(applyMove(state, { type: 'APPLY_HINT', hint: activeHint }));
   });
 
+  el('coachBtn').addEventListener('click', () => {
+    coachOn = !coachOn;
+    localStorage.setItem(COACH_KEY, coachOn ? 'on' : 'off');
+    render();
+  });
+  el('coachStepsBtn').addEventListener('click', openSteps);
+  el('stepsCloseBtn').addEventListener('click', closeSteps);
+
   el('closeHintBtn').addEventListener('click', () => {
     activeHint = null;
     render();
@@ -388,11 +642,22 @@ function bindEvents() {
     if (document.hidden && state && state.status === 'playing') {
       setPaused(true);
     }
+    if (document.hidden) saveNow();
   });
+  // R5: the last move and the time since it are kept however the page is left.
+  window.addEventListener('pagehide', saveNow);
 
   document.addEventListener('keydown', (e) => {
+    if (!el('stepsModal').classList.contains('hidden')) {
+      // The list covers the board, so keys must not change what is under it.
+      if (e.key === 'Escape') closeSteps();
+      return;
+    }
     if (!state || state.status !== 'playing') return;
-    if (e.key >= '1' && e.key <= '9') {
+    const shiftedDigit = e.shiftKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code);
+    if (shiftedDigit && !(e.key >= '1' && e.key <= '9')) {
+      toggleLitDigit(Number(e.code.slice(5))); // Shift does what press and hold does
+    } else if (e.key >= '1' && e.key <= '9') {
       handleDigitInput(Number(e.key));
     } else if (e.key === 'Escape') {
       selectedCell = null;
@@ -429,7 +694,7 @@ function bindEvents() {
       const now = Date.now();
       state.elapsedMs += now - lastTick;
       lastTick = now;
-      el('timerDisplay').textContent = formatTime(state.elapsedMs);
+      showTime();
     } else {
       lastTick = Date.now();
     }
@@ -441,6 +706,8 @@ function init() {
   if (savedTheme && THEMES.includes(savedTheme)) {
     document.documentElement.dataset.theme = savedTheme;
   }
+
+  coachOn = localStorage.getItem(COACH_KEY) === 'on';
 
   bindEvents();
 
@@ -457,6 +724,8 @@ function init() {
 
   showBuildStamp();
   watchWindowedMode();
+  // R5: only now does the screen show this game and not the page's starting values.
+  document.body.classList.add('is-ready');
 
   if ('serviceWorker' in navigator) {
     // When a new version's service worker takes over, reload once so the page
@@ -501,6 +770,8 @@ function watchWindowedMode() {
     const fullWidth = Math.abs(w - window.screen.width) <= 2 || Math.abs(w - window.screen.height) <= 2;
     const windowed = standalone && !fullWidth;
     document.documentElement.classList.toggle('is-windowed', windowed);
+    // The strip changes how much room there is, so size things after it is known.
+    fitControls(true);
   };
   update();
   window.addEventListener('resize', update);
