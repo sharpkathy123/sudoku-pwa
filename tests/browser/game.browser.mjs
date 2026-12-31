@@ -407,6 +407,8 @@ test('R7: In a real browser, tapping the selected square again, pressing Escape 
     }));
     const first = empties[0];
     const next = empties.find((i) => solution[i] !== solution[first]);
+    // A third number: tapping the one already lit would turn it off instead.
+    const other = [1, 2, 3].find((d) => d !== solution[first] && d !== solution[next]);
     // Pick a number, fill a square, pick another number: it switches.
     await pad(solution[first]).click();
     await square(first).click();
@@ -420,9 +422,9 @@ test('R7: In a real browser, tapping the selected square again, pressing Escape 
     // From a clue or a correct entry, a number switches too.
     await square(first).click();
     assert.ok(!(await now()).outlined, 'a correct square is not ready to fill');
-    await pad(solution[first] % 9 + 1).click();
+    await pad(other).click();
     m = await now();
-    assert.deepEqual([m.lit, m.selected], [[solution[first] % 9 + 1], 0]);
+    assert.deepEqual([m.lit, m.selected], [[other], 0]);
     await page.click('#deselectBtn');
     // Square first, then number: outlined, with a tip, and it still fills.
     await square(next).click();
