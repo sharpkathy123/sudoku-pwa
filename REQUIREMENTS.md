@@ -136,8 +136,9 @@ Tests:
 
 The game saves after every change and whenever the player leaves, and comes back as it was after a reload,
 including the timer and the full undo and redo history. What the screen says
-about the game (level, mistakes, time, Coach) is always that game's own, from
-the first moment it shows. The timer counts
+about the game (level, mistakes, time, Coach) is always that game's own, and
+the theme is always the player's, from the first moment anything shows. The
+timer counts
 only while the game is in view. Saved games carry a
 version number so a future update can't load them wrongly.
 

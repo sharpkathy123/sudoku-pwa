@@ -10,6 +10,14 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <script>
+    // The player's theme, before anything is drawn, so another never flashes first (R5).
+    // The Theme button in src/app.js saves it.
+    try {
+      const theme = localStorage.getItem('sudoku_studio_theme_v1');
+      if (theme) document.documentElement.dataset.theme = theme;
+    } catch { /* no storage: the light theme stays */ }
+  </script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
