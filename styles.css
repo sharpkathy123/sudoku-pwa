@@ -88,15 +88,13 @@ html, body {
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  max-width: 960px;
-  margin: 0 auto;
   /* R7: never place controls under the notch, home bar, or window controls. */
-  padding:
-    /* R7: below the status bar, and below the window chrome when in a window. */
-    max(8px, calc(env(safe-area-inset-top, 0px) + var(--window-chrome-band, 0px)))
-    max(12px, env(safe-area-inset-right))
-    max(10px, env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
+  /* R7: below the status bar, and below the window chrome when in a window. */
+  --pad-top: max(8px, calc(env(safe-area-inset-top, 0px) + var(--window-chrome-band, 0px)));
+  --pad-right: max(12px, env(safe-area-inset-right));
+  --pad-bottom: max(10px, env(safe-area-inset-bottom));
+  --pad-left: max(12px, env(safe-area-inset-left));
+  padding: var(--pad-top) var(--pad-right) var(--pad-bottom) var(--pad-left);
   gap: calc(8px * var(--ui-scale));
 }
 
@@ -222,15 +220,6 @@ a.btn-subtle {
   gap: calc(8px * var(--ui-scale));
 }
 
-@media (min-width: 768px) and (orientation: landscape) {
-  .play-area {
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    gap: 24px;
-  }
-}
-
 /* R7: the board takes the room the controls leave and never grows past it,
    so in any window the board, tools and numbers never overlap. */
 .board-space {
@@ -243,27 +232,12 @@ a.btn-subtle {
   container-type: size;
 }
 
-@media (min-width: 768px) and (orientation: landscape) {
-  .board-space {
-    flex: 0 1 auto;
-    width: min(56vw, 76dvh);
-    align-items: center;
-  }
-}
-
 .board-wrapper {
   position: relative;
   width: min(92vw, 54dvh); /* browsers without container sizes */
-  width: min(92vw, 54dvh, 100cqw, 100cqh);
+  width: min(100cqw, 100cqh); /* as big as its space allows */
   aspect-ratio: 1 / 1;
   container-type: inline-size;
-}
-
-@media (min-width: 768px) {
-  .board-wrapper {
-    width: min(56vw, 76dvh);
-    width: min(56vw, 76dvh, 100cqw, 100cqh);
-  }
 }
 
 .sudoku-grid {
@@ -286,7 +260,7 @@ a.btn-subtle {
   border-bottom: 1px solid var(--border-thin);
   /* Numbers scale with the board, so a small board keeps them inside their squares. */
   font-size: clamp(1.25rem, 4.2vw, 2rem);
-  font-size: min(clamp(1.25rem, 4.2vw, 2rem), 7cqi);
+  font-size: min(max(clamp(1.25rem, 4.2vw, 2rem), 5.6cqi), 7cqi);
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -350,7 +324,7 @@ a.btn-subtle {
   align-items: center;
   justify-content: center;
   font-size: clamp(0.55rem, 1.5vw, 0.78rem);
-  font-size: min(clamp(0.55rem, 1.5vw, 0.78rem), 2.7cqi);
+  font-size: min(max(clamp(0.55rem, 1.5vw, 0.78rem), 2.2cqi), 2.7cqi);
   line-height: 1;
   color: var(--text-muted);
 }
@@ -379,14 +353,6 @@ a.btn-subtle {
 }
 .controls-panel > * {
   width: 100%;
-}
-
-@media (min-width: 768px) and (orientation: landscape) {
-  /* Beside the board the panel keeps its column, so the board keeps its size;
-     the number buttons fill that column. */
-  .controls-panel {
-    max-width: 440px;
-  }
 }
 
 .tool-bar {
@@ -440,13 +406,6 @@ a.btn-subtle {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   gap: 4px;
-}
-
-@media (min-width: 768px) and (orientation: landscape) {
-  .number-pad {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
 }
 
 .num-btn {
@@ -535,6 +494,8 @@ a.btn-subtle {
 
 .hint-text {
   flex: 1;
+  max-height: var(--hint-text, none);
+  overflow-y: auto;
   font-size: max(11px, calc(0.88rem * var(--ui-scale)));
   line-height: 1.35;
 }
@@ -542,7 +503,7 @@ a.btn-subtle {
 /* The Coach step always shows, so it keeps room for three lines: the board then
    stays the same size as most steps change (R7). */
 .hint-card.is-coach .hint-text {
-  min-height: calc(3 * 1.35em);
+  min-height: min(calc(3 * 1.35em), var(--hint-text, 100vh));
 }
 
 .hint-actions {
@@ -570,11 +531,17 @@ a.btn-subtle {
   padding: 0;
 }
 
-/* R7: in a squarish window the tools and numbers go beside the board and the
-   hint goes below both, which leaves the board far more room. Windows wider
-   than this already have everything beside the board. */
-@media (min-width: 520px) and (max-width: 767.98px) and (min-aspect-ratio: 4/5),
-  (min-width: 768px) and (orientation: portrait) and (min-aspect-ratio: 4/5) {
+/* R7: three layouts, whichever leaves the board the most room. A tall window
+   stacks everything. app.js reads --layout. */
+:root {
+  --layout: stack;
+}
+
+/* Squarish: the tools and numbers go beside the board, the hint below both. */
+@media (min-width: 520px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 1299999/1000000) {
+  :root {
+    --layout: columns;
+  }
   .play-area {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 172px;
@@ -586,9 +553,6 @@ a.btn-subtle {
   }
   .board-space {
     height: 100%;
-  }
-  .board-wrapper {
-    width: min(100cqw, 100cqh);
   }
   .tools {
     grid-column: 2;
@@ -619,6 +583,75 @@ a.btn-subtle {
   }
   .tool-bar {
     grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Wide: the board takes the window's whole height, and everything else, the top
+   bar included, goes in a column beside it. */
+@media (min-width: 520px) and (min-aspect-ratio: 13/10) {
+  :root {
+    --layout: side;
+  }
+  .app-shell {
+    display: grid;
+    /* The board is as tall as the window unless that squeezes the column. app.js
+       widens the column (--column) only if its contents can't fit otherwise. */
+    grid-template-columns:
+      min(100dvh - var(--pad-top) - var(--pad-bottom),
+        100vw - var(--pad-left) - var(--pad-right) - 14px - var(--column, clamp(264px, 29vw, 300px)))
+      minmax(0, 440px);
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-content: center;
+    column-gap: 14px;
+  }
+  .play-area {
+    display: contents;
+  }
+  .board-space {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    align-items: center;
+  }
+  .top-bar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .controls-panel {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+  }
+  /* At the bottom, so the tools and numbers stay put when a hint opens. */
+  .tools {
+    margin-top: auto;
+    container-type: inline-size;
+  }
+  .tool-bar {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .number-pad {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .build-info {
+    min-height: 2.6em;
+    line-height: 1.3;
+  }
+  @container (min-width: 330px) {
+    .tool-bar {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto repeat(4, minmax(0, 1fr));
+    }
+    .build-info {
+      min-height: 0;
+    }
+  }
+}
+
+/* A phone on its side: one row of numbers, as when it is upright. */
+@media (min-width: 520px) and (min-aspect-ratio: 13/10) and (max-height: 450px) {
+  @container (min-width: 330px) {
+    .number-pad {
+      grid-template-columns: repeat(9, 1fr);
+    }
   }
 }
 

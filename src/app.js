@@ -302,43 +302,82 @@ function closeSteps() {
 const MIN_UI_SCALE = 0.7;
 let fittedFor = '';
 
+// How styles.css has arranged things for this window: 'stack', 'columns' or 'side'.
+function layout() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--layout').trim();
+}
+
 // R7: every button shares one text size: the largest at which the top bar takes
-// one row, or two on a phone. The tools match it unless their words don't fit.
+// one row, or two on a phone or beside the board. The tools match it unless their words don't fit.
 const MIN_BAR_TEXT = 11;
 const MIN_TOOL_TEXT = 10;
 function fitTopBar(scale) {
   const bar = document.querySelector('.top-bar');
-  const rows = window.innerWidth >= 520 ? 1 : 2;
+  const rows = layout() === 'side' || document.documentElement.clientWidth < 520 ? 2 : 1;
   for (let size = Math.max(MIN_BAR_TEXT, Math.round(14 * scale)); size >= MIN_BAR_TEXT; size--) {
     document.documentElement.style.setProperty('--button-text', size + 'px');
     if (bar.offsetHeight < (rows + 0.6) * 44 * scale) return;
   }
 }
 
-function fitScale() {
-  const root = document.documentElement;
-  const wide = window.innerWidth >= 768;
-  for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
-    root.style.setProperty('--ui-scale', String(percent / 100));
-    fitTopBar(percent / 100);
-    const space = document.querySelector('.board-space');
-    const area = document.querySelector('.play-area');
-    const tools = document.querySelector('.tools');
-    const columns = getComputedStyle(area).display === 'grid';
-    // The board's size with nothing else in its way (the limits in styles.css).
-    const full = columns
-      ? Math.min(space.clientWidth, area.clientHeight)
-      : Math.min(window.innerWidth * (wide ? 0.56 : 0.92), window.innerHeight * (wide ? 0.76 : 0.54), space.clientWidth);
-    const fits = columns
-      ? tools.offsetHeight <= space.clientHeight
-      : document.querySelector('.controls-panel').offsetHeight <= area.clientHeight;
-    if (fits && el('sudokuGrid').offsetWidth >= full * percent / 100 - 1) return;
+// How big the board is, how big it could be with nothing else in its way, and
+// whether everything else has room.
+function measureFit() {
+  const kind = layout();
+  const board = el('sudokuGrid').offsetWidth;
+  const space = document.querySelector('.board-space');
+  const area = document.querySelector('.play-area');
+  const panel = document.querySelector('.controls-panel');
+  const tools = document.querySelector('.tools');
+  if (kind === 'side') return { board, full: board, fits: panel.scrollHeight <= panel.clientHeight };
+  if (kind === 'columns') {
+    return { board, full: Math.min(space.clientWidth, area.clientHeight), fits: tools.offsetHeight <= space.clientHeight };
   }
+  return { board, full: Math.min(space.clientWidth, area.clientHeight), fits: panel.offsetHeight <= area.clientHeight };
+}
+
+// R7: the board comes first. Buttons and text shrink to make room for it, but
+// not where that would hardly help, and the board never shrinks more than they do.
+function fitScale() {
+  const root = document.documentElement.style;
+  const least = MIN_UI_SCALE * 100;
+  const use = (percent) => {
+    root.setProperty('--ui-scale', String(percent / 100));
+    fitTopBar(percent / 100);
+  };
+  root.removeProperty('--column');
+  root.removeProperty('--hint-text');
+  let best = null;
+  for (let percent = 100; percent >= least; percent -= 2) {
+    use(percent);
+    const { board, full, fits } = measureFit();
+    if (!fits || board < full * percent / 100 - 1) continue;
+    const score = board / full + 0.3 * percent / 100;
+    if (!best || score > best.score) best = { percent, score };
+    if (board >= full - 1) break;
+  }
+  use(best ? best.percent : least);
+  if (best || layout() !== 'side') return;
+  // Even the smallest text is too tall for its column, so the column widens.
+  const biggest = measureFit().board;
+  for (let column = 280; column <= 440 && !measureFit().fits; column += 20) {
+    const before = root.getPropertyValue('--column');
+    root.setProperty('--column', column + 'px');
+    if (measureFit().board < biggest * 0.7) {
+      root.setProperty('--column', before);
+      break;
+    }
+    fitTopBar(MIN_UI_SCALE);
+  }
+  // A very short window: the hint's text scrolls rather than run off the screen.
+  const panel = document.querySelector('.controls-panel');
+  const over = panel.scrollHeight - panel.clientHeight;
+  if (over > 0) root.setProperty('--hint-text', Math.max(32, el('hintText').offsetHeight - over) + 'px');
 }
 
 function fitControls(force = false) {
   // Only the window, the hint card and the words in the top bar change how much room there is.
-  const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
+  const now = [document.documentElement.clientWidth, document.documentElement.clientHeight, el('hintCard').className, el('hintCard').textContent,
     el('nextTierBtn').className, el('fillNotesBtn').className, el('levelLabel').textContent,
     el('mistakeDisplay').textContent, el('timerDisplay').textContent.length].join('|');
   if (!force && now === fittedFor) return;
@@ -770,6 +809,9 @@ function watchWindowedMode() {
   };
   update();
   window.addEventListener('resize', update);
+  // A phone can report a turn before it has finished turning, so things are sized
+  // when the room for them really changes, not only when the browser says so.
+  new ResizeObserver(update).observe(document.querySelector('.app-shell'));
 }
 
 init();
