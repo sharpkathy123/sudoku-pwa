@@ -1,6 +1,6 @@
 {
-  "name": "Sudoku Studio",
-  "short_name": "Sudoku",
+  "name": "Sudoku Coach",
+  "short_name": "Sudoku Coach",
   "description": "Logical Sudoku with human-ordered progressive hints.",
   "start_url": "./index.html",
   "display": "standalone",

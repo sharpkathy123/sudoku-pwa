@@ -1,4 +1,4 @@
-# Sudoku Studio (PWA)
+# Sudoku Coach (PWA)
 
 **Play it here: [sharpkathy123.github.io/sudoku-pwa](https://sharpkathy123.github.io/sudoku-pwa/)** — it runs in any modern browser and installs as an app on iPhone, iPad, Android, and desktop.
 
@@ -74,7 +74,7 @@ Tap a number on the board, or its button with no square selected, to light it up
 1. Open the [game](https://sharpkathy123.github.io/sudoku-pwa/) in **Safari**.
 2. Tap the **Share** button (the square with an upward arrow).
 3. Scroll down and tap **Add to Home Screen**.
-4. Launch **Sudoku Studio** directly from your Home Screen for a full-screen, offline-ready experience.
+4. Launch **Sudoku Coach** (a teal icon with a 5 in the middle) directly from your Home Screen for a full-screen, offline-ready experience.
 
 ---
 
