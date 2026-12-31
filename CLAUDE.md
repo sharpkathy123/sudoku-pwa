@@ -1,4 +1,4 @@
-# Working on Sudoku Studio
+# Working on Sudoku Coach
 
 ## Change only what was asked
 

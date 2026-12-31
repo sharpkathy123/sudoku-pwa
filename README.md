@@ -1,4 +1,4 @@
-# Sudoku Studio (PWA)
+# Sudoku Coach (PWA)
 
 **Play it here: [sharpkathy123.github.io/sudoku-pwa](https://sharpkathy123.github.io/sudoku-pwa/)** — it runs in any modern browser and installs as an app on iPhone, iPad, Android, and desktop.
 

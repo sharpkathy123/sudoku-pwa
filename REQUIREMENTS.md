@@ -1,4 +1,4 @@
-# Sudoku Studio: Requirements
+# Sudoku Coach: Requirements
 
 Eight rules describe the whole app. Each one names the tests that check it,
 and `tests/requirements.test.js` fails if a rule has no test, if a test names
@@ -150,7 +150,8 @@ Tests:
 
 ### R6. Always available, always current
 
-The game installs to a home screen as Sudoku Coach, with its own icon, and
+The game is called Sudoku Coach everywhere. It installs to a home screen under
+that name, with its own icon, and
 works offline after the first visit. When online, every load shows the latest published version
 with no version number to bump by hand, and an open app reloads itself once
 when a new version arrives. The game shows when the loaded copy was published

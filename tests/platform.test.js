@@ -60,6 +60,9 @@ test('R6: The app has real icon files for every platform (code check)', () => {
   // The same name goes under the icon on every kind of device.
   const appleTitle = (read('index.html').match(/name="apple-mobile-web-app-title" content="([^"]+)"/) || [])[1];
   assert.deepEqual([manifest.name, manifest.short_name], [appleTitle, appleTitle]);
+  // And it is the only name the game goes by.
+  assert.ok(read('index.html').includes('<title>' + appleTitle + '</title>'), 'the browser tab');
+  for (const doc of ['README.md', 'REQUIREMENTS.md', 'CLAUDE.md']) assert.match(read(doc).split('\n')[0], new RegExp(appleTitle), doc);
   // Numbers are drawn as shapes, so the icon never depends on a device's fonts.
   assert.doesNotMatch(read('icons/icon.svg'), /<text/);
   assert.match(read('icons/icon.svg'), /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
