@@ -288,16 +288,30 @@ function closeSteps() {
 // controls at which the board has shrunk no more than they have.
 const MIN_UI_SCALE = 0.7;
 let fittedFor = '';
+
+// R7: the largest text at which the top bar takes one row, or two on a phone.
+const MIN_BAR_TEXT = 11;
+function fitTopBar(scale) {
+  const bar = document.querySelector('.top-bar');
+  const rows = window.innerWidth >= 520 ? 1 : 2;
+  for (let size = Math.max(MIN_BAR_TEXT, Math.round(14 * scale)); size >= MIN_BAR_TEXT; size--) {
+    bar.style.setProperty('--bar-text', size + 'px');
+    if (bar.offsetHeight < (rows + 0.6) * 44 * scale) return;
+  }
+}
+
 function fitControls(force = false) {
-  // Only the window and the hint card change how much room there is.
+  // Only the window, the hint card and the words in the top bar change how much room there is.
   const now = [window.innerWidth, window.innerHeight, el('hintCard').className, el('hintCard').textContent,
-    el('nextTierBtn').className, el('fillNotesBtn').className].join('|');
+    el('nextTierBtn').className, el('fillNotesBtn').className, el('levelLabel').textContent,
+    el('mistakeDisplay').textContent, el('timerDisplay').textContent.length].join('|');
   if (!force && now === fittedFor) return;
   fittedFor = now;
   const root = document.documentElement;
   const wide = window.innerWidth >= 768;
   for (let percent = 100; percent >= MIN_UI_SCALE * 100; percent -= 2) {
     root.style.setProperty('--ui-scale', String(percent / 100));
+    fitTopBar(percent / 100);
     const space = document.querySelector('.board-space');
     const area = document.querySelector('.play-area');
     const tools = document.querySelector('.tools');

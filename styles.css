@@ -152,32 +152,14 @@ a.btn-subtle {
   font-size: inherit;
   font-weight: inherit;
 }
+/* app.js lowers this just enough for the bar to fit, whatever font the device
+   uses. */
 .top-bar {
-  --bar-text: max(11px, calc(0.875rem * var(--ui-scale)));
-  --bar-pad: calc(8px * var(--ui-scale));
+  --bar-text: 14px;
+  --bar-pad: calc(var(--bar-text) * 0.55);
 }
-/* Wide enough for one row, if the text is a little smaller. */
-@media (min-width: 520px) and (max-width: 650px) {
-  .top-bar {
-    --bar-text: max(11px, calc(0.75rem * var(--ui-scale)));
-    --bar-pad: calc(6px * var(--ui-scale));
-  }
-  .top-bar, .session-controls, .status-metrics {
-    gap: 4px;
-  }
-}
-
-@media (min-width: 520px) and (max-width: 560px) {
-  .top-bar {
-    --bar-text: 11px;
-    --bar-pad: calc(5px * var(--ui-scale));
-  }
-}
-@media (max-width: 340px) {
-  .top-bar {
-    --bar-text: max(11px, calc(0.75rem * var(--ui-scale)));
-    --bar-pad: calc(5px * var(--ui-scale));
-  }
+.top-bar, .session-controls, .status-metrics {
+  gap: calc(var(--bar-text) * 0.4);
 }
 /* If a device's letters are wider still, a button moves down, never off screen. */
 .session-controls, .status-metrics {
